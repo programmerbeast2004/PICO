@@ -92,39 +92,39 @@ export default function Strip({
       >
         {Array.from({ length: displayCount }).map((_, i) => {
           const photo = activePhotos[i]
-          const isTopWide = isGrid && displayCount === 3 && i === 0
 
           return (
             <div
               key={i}
               className={`relative ${frame}`}
               style={{
-                gridColumn: isTopWide ? 'span 2' : undefined,
                 width: '100%',
                 borderRadius: radius > 0 ? Math.max(0, radius - 3) : 0,
                 boxSizing: 'border-box',
               }}
             >
-              {/* Inner photo wrapper with explicit padding-bottom aspect ratio so html2canvas never stretches */}
+              {/* Inner photo wrapper with strictly 4:3 padding-bottom ratio (75%) so html2canvas never stretches */}
               <div
                 className="w-full relative overflow-hidden"
                 style={{
-                  paddingBottom: isTopWide ? '50%' : '75%',
+                  paddingBottom: '75%',
                   borderRadius: radius > 0 ? Math.max(0, radius - 5) : 0,
                   backgroundColor: '#f3f0ea',
                 }}
               >
                 {photo ? (
-                  <div
+                  <img
+                    src={photo.url}
+                    alt={`Photo ${i + 1}`}
+                    crossOrigin="anonymous"
                     style={{
                       position: 'absolute',
                       inset: 0,
                       width: '100%',
                       height: '100%',
-                      backgroundImage: `url(${photo.url})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                      backgroundRepeat: 'no-repeat',
+                      objectFit: 'cover',
+                      display: 'block',
+                      imageRendering: 'high-quality',
                     }}
                   />
                 ) : (
@@ -132,14 +132,14 @@ export default function Strip({
                     <span className="font-bangers text-[0.8rem]" style={{ color: '#ccc' }}>
                       EMPTY
                     </span>
+                    <span
+                      className="font-bangers absolute top-1 left-2 text-[0.65rem] select-none pointer-events-none"
+                      style={{ color: 'rgba(0,0,0,0.22)' }}
+                    >
+                      {i + 1}
+                    </span>
                   </div>
                 )}
-                <span
-                  className="font-bangers absolute top-1 left-2 text-[0.6rem] select-none pointer-events-none"
-                  style={{ color: 'rgba(0,0,0,0.25)' }}
-                >
-                  {i + 1}
-                </span>
               </div>
             </div>
           )

@@ -7,6 +7,7 @@ import {
 import { PillBtn, SectionHead, ComicCard, TextInput, SliderRow, DotLoader } from './UI.jsx'
 import Strip from './Strip.jsx'
 import Bunny from './Bunny.jsx'
+import PrintModal from './PrintModal.jsx'
 
 /* ─────────────────────────────────────────────
    Global styles injected once.
@@ -149,7 +150,7 @@ export default function StudioPage({ navigate, bw }) {
   const [showDate,    setShowDate]    = useState(true)
   const [bgColor,     setBgColor]     = useState('#ffffff')
   const [frame,       setFrame]       = useState('fr-classic')
-  const [slotCount,   setSlotCount]   = useState(Math.min(4, photos.length || 4))
+  const [slotCount,   setSlotCount]   = useState(photos.length >= 2 ? Math.min(4, photos.length) : (photos.length === 1 ? 1 : 4))
   const [headerBg,    setHeaderBg]    = useState('#111111')
   const [headerColor, setHeaderColor] = useState('#ffffff')
   const [spacing,     setSpacing]     = useState(10)
@@ -159,6 +160,7 @@ export default function StudioPage({ navigate, bw }) {
   const [activeSticker, setActive]    = useState(null)
   const [downloading, setDownloading] = useState(false)
   const [downloaded,  setDownloaded]  = useState(false)
+  const [showPrintModal, setShowPrintModal] = useState(false)
 
   const stripRef = useRef(null)
   const dragInfo = useRef(null)  // null = idle | { id, offX, offY } = dragging
@@ -260,16 +262,19 @@ export default function StudioPage({ navigate, bw }) {
       // Allow fonts and background images to settle
       await new Promise(r => setTimeout(r, 60))
 
+      // Ultra high-resolution export (scale 5.5 produces ~1200px - 1700px width print quality)
       const canvas = await html2canvas(clone, {
-        scale: 3,
+        scale: 5.5,
         useCORS: true,
+        allowTaint: true,
         backgroundColor: '#ffffff',
         logging: false,
+        imageTimeout: 0,
       })
 
       document.body.removeChild(container)
 
-      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95))
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.98))
       const filename = `pico-photobooth-${layout}.jpg`
 
       // On mobile devices, attempt native share sheet for seamless Instagram / WhatsApp sharing
@@ -333,7 +338,6 @@ export default function StudioPage({ navigate, bw }) {
   return (
     <main
       className="studio-main max-w-[1240px] mx-auto px-4 py-8"
-      style={{ filter: globalFilter }}
     >
       {/* Title */}
       <div className="text-center mb-8 animate-slide-u">
@@ -386,74 +390,44 @@ export default function StudioPage({ navigate, bw }) {
           </div>
 
           {/* Action buttons */}
-          <div className="w-full flex flex-col gap-2">
+          <div className="w-full flex flex-col gap-2.5">
+            {/* Single Primary DONE Button */}
             <button
-              onClick={() => handleDownloadOrShare(false)}
-              disabled={downloading}
-              className="font-bangers border-[3px] border-ink text-lg tracking-[3px] cursor-pointer transition-all duration-150 select-none"
+              onClick={() => setShowPrintModal(true)}
+              className="group font-bangers border-[3px] border-ink text-xl tracking-[4px] py-3 px-4 cursor-pointer transition-all duration-150 select-none bg-paper hover:bg-blush active:scale-95 shadow-comic-lg hover:shadow-comic"
               style={{
                 width: '100%',
-                padding: '0.65rem 0',
-                background: downloaded ? '#2d7a3a' : '#111',
-                color: 'white',
-                borderRadius: 8,
-                boxShadow: '4px 4px 0 #555',
-                opacity: downloading ? 0.7 : 1,
-                display: 'block',
-                textAlign: 'center',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => {
-                if (!downloading) {
-                  e.currentTarget.style.transform = 'translate(-2px,-2px)'
-                  e.currentTarget.style.boxShadow = '7px 7px 0 #555'
-                }
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.transform = ''
-                e.currentTarget.style.boxShadow = '4px 4px 0 #555'
-              }}
-            >
-              {downloading ? <DotLoader /> : downloaded ? '✓ SAVED!' : '⬇ DOWNLOAD JPEG'}
-            </button>
-
-            {/* Share button */}
-            <button
-              onClick={() => handleDownloadOrShare(true)}
-              disabled={downloading}
-              className="font-bangers border-[2.5px] border-ink text-sm tracking-[2px] cursor-pointer transition-all duration-150 select-none"
-              style={{
-                width: '100%',
-                padding: '0.45rem 0',
-                background: '#ffd1dc',
                 color: '#111',
-                borderRadius: 8,
-                boxShadow: '3px 3px 0 #111',
-                display: 'block',
-                textAlign: 'center',
+                borderRadius: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
                 boxSizing: 'border-box',
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.transform = 'translate(-1.5px,-1.5px)'
-                e.currentTarget.style.boxShadow = '5px 5px 0 #111'
+                e.currentTarget.style.transform = 'translate(-2px,-2px)'
+                e.currentTarget.style.boxShadow = '6px 6px 0 #111'
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.transform = ''
-                e.currentTarget.style.boxShadow = '3px 3px 0 #111'
+                e.currentTarget.style.boxShadow = '4px 4px 0 #111'
               }}
             >
-              📤 SHARE PHOTOBOOTH STRIP
+              <span className="text-xl group-hover:rotate-12 transition-transform">✨</span>
+              <span>DONE</span>
+              <span className="text-xl group-hover:-rotate-12 transition-transform">🖨️</span>
             </button>
 
             {/* Clear stickers */}
             <button
               onClick={clearStickers}
-              className="font-caveat border-2 border-ink text-sm cursor-pointer transition-colors duration-150 hover:bg-blush mt-1"
+              className="font-caveat border-2 border-ink text-sm cursor-pointer transition-colors duration-150 hover:bg-blush"
               style={{
                 width: '100%',
                 padding: '0.32rem 0',
                 background: '#f0ece0',
-                borderRadius: 6,
+                borderRadius: 8,
                 display: 'block',
                 textAlign: 'center',
                 boxSizing: 'border-box',
@@ -501,9 +475,9 @@ export default function StudioPage({ navigate, bw }) {
             <div>
               <div className="font-caveat text-xs text-ink3 mb-1.5 font-bold">Photo Slots:</div>
               <div className="flex gap-2 flex-wrap">
-                {[2, 3, 4].map(n => (
+                {[1, 2, 3, 4].map(n => (
                   <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)}>
-                    {n} photos
+                    {n} {n === 1 ? 'photo (card)' : 'photos'}
                   </PillBtn>
                 ))}
               </div>
@@ -676,6 +650,34 @@ export default function StudioPage({ navigate, bw }) {
 
         </div>
       </div>
+
+      {/* Elegant Photobooth Print Modal */}
+      <PrintModal
+        isOpen={showPrintModal}
+        onClose={() => setShowPrintModal(false)}
+        stripProps={{
+          photos,
+          slotCount,
+          layout,
+          topText,
+          botText,
+          dateText,
+          showDate,
+          bgColor,
+          frame,
+          headerBg,
+          headerColor,
+          spacing,
+          padding,
+          radius,
+          stickers,
+          bw,
+        }}
+        onDownload={() => handleDownloadOrShare(false)}
+        onShare={() => handleDownloadOrShare(true)}
+        downloading={downloading}
+        downloaded={downloaded}
+      />
     </main>
   )
 }
