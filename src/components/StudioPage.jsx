@@ -20,6 +20,17 @@ const GLOBAL_CSS = `
   /* ── Base: strip preview col is always fixed width ── */
   .studio-preview-col {
     flex-shrink: 0;
+    transition: width 0.2s ease;
+  }
+  .studio-preview-col.layout-strip {
+    width: 205px;
+    min-width: 205px;
+    max-width: 205px;
+  }
+  .studio-preview-col.layout-grid {
+    width: 285px;
+    min-width: 285px;
+    max-width: 285px;
   }
 
   /* ── Mobile (≤ 700 px) ── */
@@ -31,9 +42,16 @@ const GLOBAL_CSS = `
     }
     .studio-preview-col {
       position: static !important;
-      width: 200px !important;
-      min-width: 200px !important;
-      max-width: 200px !important;
+    }
+    .studio-preview-col.layout-strip {
+      width: 205px !important;
+      min-width: 205px !important;
+      max-width: 205px !important;
+    }
+    .studio-preview-col.layout-grid {
+      width: min(290px, 92vw) !important;
+      min-width: min(290px, 92vw) !important;
+      max-width: min(290px, 92vw) !important;
     }
     .studio-panels-col {
       width: 100% !important;
@@ -55,10 +73,15 @@ const GLOBAL_CSS = `
 
   /* ── Very small phones (≤ 380 px) ── */
   @media (max-width: 380px) {
-    .studio-preview-col {
-      width: 175px !important;
-      min-width: 175px !important;
-      max-width: 175px !important;
+    .studio-preview-col.layout-strip {
+      width: 185px !important;
+      min-width: 185px !important;
+      max-width: 185px !important;
+    }
+    .studio-preview-col.layout-grid {
+      width: min(270px, 94vw) !important;
+      min-width: min(270px, 94vw) !important;
+      max-width: min(270px, 94vw) !important;
     }
     .studio-title {
       font-size: 1.5rem !important;
@@ -114,15 +137,12 @@ function useGlobalStyles() {
   }, [])
 }
 
-/* ── Single source of truth for strip/button width ──
-   Strip.jsx now uses width:100% so it fills this exactly. */
-const STRIP_W = 200   // px — matches the mobile CSS above
-
 export default function StudioPage({ navigate, bw }) {
   useGlobalStyles()
 
   const [photos] = usePhotos()
 
+  const [layout,      setLayout]      = useState('strip')  // 'strip' | 'grid'
   const [topText,     setTopText]     = useState('PHOTO BOOTH')
   const [botText,     setBotText]     = useState('PICO ♡')
   const [dateText,    setDateText]    = useState(DATE_STR)
@@ -132,8 +152,8 @@ export default function StudioPage({ navigate, bw }) {
   const [slotCount,   setSlotCount]   = useState(Math.min(4, photos.length || 4))
   const [headerBg,    setHeaderBg]    = useState('#111111')
   const [headerColor, setHeaderColor] = useState('#ffffff')
-  const [spacing,     setSpacing]     = useState(8)
-  const [padding,     setPadding]     = useState(12)
+  const [spacing,     setSpacing]     = useState(10)
+  const [padding,     setPadding]     = useState(14)
   const [radius,      setRadius]      = useState(0)
   const [stickers,    setStickers]    = useState([])
   const [activeSticker, setActive]    = useState(null)
@@ -208,30 +228,85 @@ export default function StudioPage({ navigate, bw }) {
   const updateSticker = (id, patch) => setStickers(prev => prev.map(s => s.id === id ? { ...s, ...patch } : s))
   const clearStickers = () => setStickers([])
 
-  /* ── Download ── */
-  const downloadStrip = async () => {
+  /* ── Download & Share ── */
+  const handleDownloadOrShare = async (triggerShare = false) => {
     if (downloading) return
     setDownloading(true)
     try {
       const html2canvas = (await import('html2canvas')).default
-      const el   = stripRef.current
-      const rect = el.getBoundingClientRect()
-      const canvas = await html2canvas(el, {
+      const el = stripRef.current
+      if (!el) {
+        setDownloading(false)
+        return
+      }
+
+      // Clone strip element into an offscreen container to avoid mobile scroll, fractional scaling, and viewport clipping
+      const clone = el.cloneNode(true)
+      clone.style.transform = 'none'
+      clone.style.margin = '0'
+      clone.style.boxShadow = 'none'
+
+      const container = document.createElement('div')
+      container.style.position = 'fixed'
+      container.style.top = '0'
+      container.style.left = '-9999px'
+      container.style.zIndex = '-9999'
+      container.style.opacity = '1'
+      container.style.pointerEvents = 'none'
+      container.style.width = `${el.offsetWidth}px`
+      container.appendChild(clone)
+      document.body.appendChild(container)
+
+      // Allow fonts and background images to settle
+      await new Promise(r => setTimeout(r, 60))
+
+      const canvas = await html2canvas(clone, {
         scale: 3,
         useCORS: true,
         backgroundColor: '#ffffff',
-        width:  rect.width,
-        height: rect.height,
+        logging: false,
       })
+
+      document.body.removeChild(container)
+
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95))
+      const filename = `pico-photobooth-${layout}.jpg`
+
+      // On mobile devices, attempt native share sheet for seamless Instagram / WhatsApp sharing
+      if (triggerShare && navigator.canShare) {
+        const file = new File([blob], filename, { type: 'image/jpeg' })
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Pico Photobooth Strip',
+              text: 'Check out my photobooth strip from Pico! ♡',
+            })
+            setDownloaded(true)
+            setTimeout(() => setDownloaded(false), 3000)
+            setDownloading(false)
+            return
+          } catch (shareErr) {
+            if (shareErr.name === 'AbortError') {
+              setDownloading(false)
+              return
+            }
+          }
+        }
+      }
+
+      // Standard download fallback
       const link = document.createElement('a')
-      link.download = 'pico-strip.jpg'
-      link.href = canvas.toDataURL('image/jpeg', 0.95)
+      link.download = filename
+      const url = URL.createObjectURL(blob)
+      link.href = url
       link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
       setDownloaded(true)
       setTimeout(() => setDownloaded(false), 3000)
     } catch (err) {
       console.error(err)
-      alert('Download failed — try on desktop if this persists.')
+      alert('Download failed — please try again.')
     }
     setDownloading(false)
   }
@@ -274,22 +349,22 @@ export default function StudioPage({ navigate, bw }) {
 
         {/* ════════════════════════════════════
             LEFT — Strip preview + actions
-            Fixed pixel width on every breakpoint.
-            Strip itself uses width:100% so it
-            fills this container exactly.
         ════════════════════════════════════ */}
         <div
-          className="studio-preview-col flex flex-col items-center gap-3 sticky top-24"
-          style={{ width: STRIP_W, minWidth: STRIP_W }}
+          className={`studio-preview-col flex flex-col items-center gap-3 sticky top-24 layout-${layout}`}
+          style={{ width: layout === 'grid' ? 285 : 205 }}
         >
-          <div className="font-caveat text-xs text-ink3 text-center">← your strip preview →</div>
+          <div className="font-caveat text-xs text-ink3 text-center">
+            {layout === 'grid' ? '← your 2×2 card preview →' : '← your strip preview →'}
+          </div>
 
-          {/* Strip fills the 200 px column, grows naturally in height */}
+          {/* Strip fills the column container */}
           <div style={{ width: '100%' }}>
             <Strip
               stripRef={stripRef}
               photos={photos}
               slotCount={slotCount}
+              layout={layout}
               topText={topText}
               botText={botText}
               dateText={dateText}
@@ -310,56 +385,86 @@ export default function StudioPage({ navigate, bw }) {
             />
           </div>
 
-          {/* Download — exactly same width as strip column */}
-          <button
-            onClick={downloadStrip}
-            disabled={downloading}
-            className="font-bangers border-[3px] border-ink text-lg tracking-[4px] cursor-pointer transition-all duration-150"
-            style={{
-              width: '100%',
-              padding: '0.6rem 0',
-              background: downloaded ? '#2d7a3a' : '#111',
-              color: 'white',
-              borderRadius: 8,
-              boxShadow: '4px 4px 0 #555',
-              opacity: downloading ? 0.7 : 1,
-              display: 'block',
-              textAlign: 'center',
-              boxSizing: 'border-box',
-            }}
-            onMouseEnter={e => {
-              if (!downloading) {
-                e.currentTarget.style.transform = 'translate(-2px,-2px)'
-                e.currentTarget.style.boxShadow = '7px 7px 0 #555'
-              }
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = ''
-              e.currentTarget.style.boxShadow = '4px 4px 0 #555'
-            }}
-          >
-            {downloading ? <DotLoader /> : downloaded ? '✓ SAVED!' : '⬇ DOWNLOAD'}
-          </button>
+          {/* Action buttons */}
+          <div className="w-full flex flex-col gap-2">
+            <button
+              onClick={() => handleDownloadOrShare(false)}
+              disabled={downloading}
+              className="font-bangers border-[3px] border-ink text-lg tracking-[3px] cursor-pointer transition-all duration-150 select-none"
+              style={{
+                width: '100%',
+                padding: '0.65rem 0',
+                background: downloaded ? '#2d7a3a' : '#111',
+                color: 'white',
+                borderRadius: 8,
+                boxShadow: '4px 4px 0 #555',
+                opacity: downloading ? 0.7 : 1,
+                display: 'block',
+                textAlign: 'center',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => {
+                if (!downloading) {
+                  e.currentTarget.style.transform = 'translate(-2px,-2px)'
+                  e.currentTarget.style.boxShadow = '7px 7px 0 #555'
+                }
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.transform = ''
+                e.currentTarget.style.boxShadow = '4px 4px 0 #555'
+              }}
+            >
+              {downloading ? <DotLoader /> : downloaded ? '✓ SAVED!' : '⬇ DOWNLOAD JPEG'}
+            </button>
 
-          {/* Clear stickers */}
-          <button
-            onClick={clearStickers}
-            className="font-caveat border-2 border-ink text-sm cursor-pointer transition-colors duration-150 hover:bg-blush"
-            style={{
-              width: '100%',
-              padding: '0.32rem 0',
-              background: '#f0ece0',
-              borderRadius: 6,
-              display: 'block',
-              textAlign: 'center',
-              boxSizing: 'border-box',
-            }}
-          >
-            ✕ Clear all stickers
-          </button>
+            {/* Share button */}
+            <button
+              onClick={() => handleDownloadOrShare(true)}
+              disabled={downloading}
+              className="font-bangers border-[2.5px] border-ink text-sm tracking-[2px] cursor-pointer transition-all duration-150 select-none"
+              style={{
+                width: '100%',
+                padding: '0.45rem 0',
+                background: '#ffd1dc',
+                color: '#111',
+                borderRadius: 8,
+                boxShadow: '3px 3px 0 #111',
+                display: 'block',
+                textAlign: 'center',
+                boxSizing: 'border-box',
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.transform = 'translate(-1.5px,-1.5px)'
+                e.currentTarget.style.boxShadow = '5px 5px 0 #111'
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.transform = ''
+                e.currentTarget.style.boxShadow = '3px 3px 0 #111'
+              }}
+            >
+              📤 SHARE PHOTOBOOTH STRIP
+            </button>
+
+            {/* Clear stickers */}
+            <button
+              onClick={clearStickers}
+              className="font-caveat border-2 border-ink text-sm cursor-pointer transition-colors duration-150 hover:bg-blush mt-1"
+              style={{
+                width: '100%',
+                padding: '0.32rem 0',
+                background: '#f0ece0',
+                borderRadius: 6,
+                display: 'block',
+                textAlign: 'center',
+                boxSizing: 'border-box',
+              }}
+            >
+              ✕ Clear all stickers
+            </button>
+          </div>
 
           <div className="font-caveat text-[0.68rem] text-ink3 text-center" style={{ width: '100%' }}>
-            double-click any sticker to remove it ♡
+            tap to drag ✦ double-click to remove ♡
           </div>
         </div>
 
@@ -373,15 +478,35 @@ export default function StudioPage({ navigate, bw }) {
           style={{ flex: '1 1 280px', maxWidth: 560, minWidth: 0 }}
         >
 
-          {/* Layout slots */}
+          {/* Format & Layout slots */}
           <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
-            <SectionHead>📐 LAYOUT — SLOTS</SectionHead>
-            <div className="flex gap-2 flex-wrap">
-              {[2, 3, 4].map(n => (
-                <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)}>
-                  {n} photos
+            <SectionHead>📐 FORMAT & LAYOUT</SectionHead>
+            <div className="mb-3">
+              <div className="font-caveat text-xs text-ink3 mb-1.5 font-bold">Share Format:</div>
+              <div className="flex gap-2 flex-wrap">
+                <PillBtn active={layout === 'strip'} onClick={() => setLayout('strip')}>
+                  🎞️ Classic Strip (1 Col)
                 </PillBtn>
-              ))}
+                <PillBtn active={layout === 'grid'} onClick={() => setLayout('grid')}>
+                  🖼️ 2×2 Grid (Card)
+                </PillBtn>
+              </div>
+              <div className="font-caveat text-[0.72rem] text-ink3 mt-1.5">
+                {layout === 'grid'
+                  ? '✦ 2×2 Card: balanced 4:5 portrait, easy to share on mobile & Instagram without stretching!'
+                  : '✦ Classic vertical photobooth strip with breathable frames & margins.'}
+              </div>
+            </div>
+
+            <div>
+              <div className="font-caveat text-xs text-ink3 mb-1.5 font-bold">Photo Slots:</div>
+              <div className="flex gap-2 flex-wrap">
+                {[2, 3, 4].map(n => (
+                  <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)}>
+                    {n} photos
+                  </PillBtn>
+                ))}
+              </div>
             </div>
           </ComicCard>
 

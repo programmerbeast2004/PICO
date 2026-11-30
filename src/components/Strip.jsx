@@ -20,6 +20,7 @@ export default function Strip({
   stripRef,
   photos,
   slotCount,
+  layout = 'strip',
   topText,
   botText,
   dateText,
@@ -43,13 +44,13 @@ export default function Strip({
   const bg           = stripBgStyle(bgColor)
   const darkBg       = bgColor === '#111111'
   const filter       = bw ? 'grayscale(1) contrast(1.1)' : 'none'
+  const isGrid       = layout === 'grid'
 
   return (
     <div
       ref={stripRef}
       className="shadow-comic-lg"
       style={{
-        /* ── NO hardcoded width — fills whatever container StudioPage gives it ── */
         width: '100%',
         boxSizing: 'border-box',
         ...bg,
@@ -62,17 +63,16 @@ export default function Strip({
         borderRadius: radius,
         userSelect: 'none',
         filter,
-        /* clip stickers that wander outside the strip */
         overflow: 'hidden',
       }}
     >
       {/* Header */}
       <div
-        className="font-bangers text-center tracking-[5px] text-[0.9rem] border-b-[2.5px] border-ink flex-shrink-0"
+        className="font-bangers text-center tracking-[5px] text-[0.92rem] border-b-[2.5px] border-ink flex-shrink-0"
         style={{
           background: headerBg,
           color: headerColor,
-          padding: '5px 4px',
+          padding: '6px 4px',
           margin: `-${padding}px -${padding}px ${spacing}px`,
           borderRadius: `${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0`,
         }}
@@ -80,40 +80,71 @@ export default function Strip({
         {topText || 'PHOTO BOOTH'}
       </div>
 
-      {/* Photo slots */}
-      {Array.from({ length: displayCount }).map((_, i) => {
-        const photo = activePhotos[i]
-        return (
-          <div
-            key={i}
-            className={`relative overflow-hidden ${frame}`}
-            style={{
-              aspectRatio: '4/3',
-              width: '100%',
-              borderRadius: radius > 0 ? Math.max(0, radius - 4) : 0,
-            }}
-          >
-            {photo ? (
-              <img
-                src={photo.url}
-                alt={`Photo ${i + 1}`}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              />
-            ) : (
+      {/* Photo slots container */}
+      <div
+        style={{
+          display: isGrid ? 'grid' : 'flex',
+          gridTemplateColumns: isGrid ? 'repeat(2, 1fr)' : undefined,
+          flexDirection: isGrid ? undefined : 'column',
+          gap: spacing,
+          width: '100%',
+        }}
+      >
+        {Array.from({ length: displayCount }).map((_, i) => {
+          const photo = activePhotos[i]
+          const isTopWide = isGrid && displayCount === 3 && i === 0
+
+          return (
+            <div
+              key={i}
+              className={`relative ${frame}`}
+              style={{
+                gridColumn: isTopWide ? 'span 2' : undefined,
+                width: '100%',
+                borderRadius: radius > 0 ? Math.max(0, radius - 3) : 0,
+                boxSizing: 'border-box',
+              }}
+            >
+              {/* Inner photo wrapper with explicit padding-bottom aspect ratio so html2canvas never stretches */}
               <div
-                className="w-full h-full flex items-center justify-center"
-                style={{ background: '#eee' }}
+                className="w-full relative overflow-hidden"
+                style={{
+                  paddingBottom: isTopWide ? '50%' : '75%',
+                  borderRadius: radius > 0 ? Math.max(0, radius - 5) : 0,
+                  backgroundColor: '#f3f0ea',
+                }}
               >
-                <span className="font-bangers text-[0.8rem]" style={{ color: '#ccc' }}>EMPTY</span>
+                {photo ? (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      backgroundImage: `url(${photo.url})`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      backgroundRepeat: 'no-repeat',
+                    }}
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#eee]">
+                    <span className="font-bangers text-[0.8rem]" style={{ color: '#ccc' }}>
+                      EMPTY
+                    </span>
+                  </div>
+                )}
+                <span
+                  className="font-bangers absolute top-1 left-2 text-[0.6rem] select-none pointer-events-none"
+                  style={{ color: 'rgba(0,0,0,0.25)' }}
+                >
+                  {i + 1}
+                </span>
               </div>
-            )}
-            <span
-              className="font-bangers absolute top-1 left-2 text-[0.6rem]"
-              style={{ color: 'rgba(0,0,0,0.22)' }}
-            >{i + 1}</span>
-          </div>
-        )
-      })}
+            </div>
+          )
+        })}
+      </div>
 
       {/* Footer */}
       <div className="flex flex-col items-center gap-1" style={{ marginTop: spacing / 2 }}>

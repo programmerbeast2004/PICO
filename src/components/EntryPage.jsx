@@ -59,26 +59,39 @@ export default function EntryPage({ navigate, bw }) {
           onClick={() => navigate('booth')}
           onMouseEnter={() => setHovered('enter')}
           onMouseLeave={() => setHovered(null)}
-          className="font-bangers text-[1.4rem] border-[4px] border-ink bg-ink text-white px-10 py-3"
+          className="font-bangers text-[1.45rem] tracking-[3px] px-10 py-3 cursor-pointer transition-all duration-150 select-none"
           style={{
-            boxShadow: hovered === 'enter' ? '10px 10px 0 #555' : '6px 6px 0 #555',
-            transform: hovered === 'enter' ? 'translate(-4px,-4px)' : 'none',
-            borderRadius: 8,
+            border: '3.5px solid #111',
+            background: hovered === 'enter' ? '#ffd1dc' : '#ffffff',
+            color: '#111',
+            borderRadius: '255px 25px 225px 25px / 25px 225px 25px 255px',
+            boxShadow: hovered === 'enter'
+              ? '5px 6px 0 0 #ffffff, 7px 8.5px 0 2.5px #111111'
+              : '4px 5px 0 0 #ffffff, 6px 7.5px 0 2.5px #111111',
+            transform: hovered === 'enter' ? 'translate(-1.5px, -1.5px)' : 'none',
           }}
         >
           📷 ENTER
         </button>
 
-        {/* STEPS BUTTON */}
+        {/* MORE / STEPS BUTTON */}
         <button
           onClick={() => setShowSteps(true)}
-          className="mt-3 block mx-auto font-bangers border-[3px] border-ink px-6 py-2 bg-white"
+          onMouseEnter={() => setHovered('steps')}
+          onMouseLeave={() => setHovered(null)}
+          className="mt-4 block mx-auto font-bangers text-sm tracking-[2px] px-6 py-2 cursor-pointer transition-all duration-150 select-none"
           style={{
-            boxShadow: '4px 4px 0 #111',
-            borderRadius: 6,
+            border: '3px solid #111',
+            background: hovered === 'steps' ? '#ffd1dc' : '#ffffff',
+            color: '#111',
+            borderRadius: '255px 25px 225px 25px / 25px 225px 25px 255px',
+            boxShadow: hovered === 'steps'
+              ? '4px 5px 0 0 #ffffff, 6px 7px 0 2px #111111'
+              : '3px 4px 0 0 #ffffff, 5px 6px 0 2px #111111',
+            transform: hovered === 'steps' ? 'translate(-1px, -1px)' : 'none',
           }}
         >
-          ✦ VIEW STEPS
+          ✦ MORE INFO
         </button>
       </div>
 
