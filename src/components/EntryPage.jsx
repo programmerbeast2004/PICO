@@ -27,14 +27,14 @@ export default function EntryPage({ navigate, bw }) {
   const filter = bw ? 'grayscale(1) contrast(1.15)' : 'none'
 
   return (
-    <div className="min-h-[calc(100dvh-90px)] flex flex-col items-center justify-start px-4 sm:px-6 pt-8 sm:pt-10 pb-8 relative overflow-hidden" style={{ filter }}>
+    <main className="min-h-[calc(100dvh-90px)] flex flex-col items-center justify-start px-4 sm:px-6 pt-8 sm:pt-10 pb-8 relative overflow-hidden" style={{ filter }}>
 
       {/* Stars */}
       <Star style={{ width: 20, height: 20, top: '8%', left: '4%' }} />
       <Star style={{ width: 28, height: 28, top: '12%', right: '6%' }} />
 
       {/* HERO */}
-      <div className="text-center mb-8 flex flex-col items-center">
+      <section className="text-center mb-8 flex flex-col items-center">
 
         {/* Bunny centered */}
         <div className="flex justify-center items-center mb-2">
@@ -42,17 +42,17 @@ export default function EntryPage({ navigate, bw }) {
         </div>
 
         {/* Title */}
-        <div className="hero-title font-bangers text-[3.5rem] tracking-[6px] leading-none">
+        <h1 className="hero-title font-bangers text-[3.5rem] tracking-[6px] leading-none m-0">
           PICO
-        </div>
+        </h1>
 
-        <div className="hero-subtitle font-bangers text-[1.6rem] tracking-[5px] text-ink3 mb-2">
+        <p className="hero-subtitle font-bangers text-[1.6rem] tracking-[5px] text-ink3 mb-2 m-0">
           PHOTOBOOTH STUDIO
-        </div>
+        </p>
 
-        <div className="font-caveat text-lg text-ink3 mb-5">
+        <p className="font-caveat text-lg text-ink3 mb-5 m-0">
           snap ✦ create ✦ share ♡
-        </div>
+        </p>
 
         {/* ENTER BUTTON */}
         <button
@@ -71,15 +71,16 @@ export default function EntryPage({ navigate, bw }) {
         >
           <span>✦ MORE INFO</span>
         </button>
-      </div>
+      </section>
 
       {/* FEATURES */}
-      <div
+      <section
+        aria-label="Photobooth Features"
         className="grid gap-3 w-full max-w-4xl mt-6"
         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}
       >
         {FEATURES.map((f, i) => (
-          <div
+          <article
             key={i}
             className="border-[3px] border-ink p-4 bg-white"
             style={{
@@ -90,17 +91,17 @@ export default function EntryPage({ navigate, bw }) {
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
           >
-            <div className="text-2xl mb-1">{f.icon}</div>
-            <div className="font-bangers text-sm">{f.title}</div>
-            <div className="font-caveat text-xs text-ink3">{f.desc}</div>
-          </div>
+            <div className="text-2xl mb-1" aria-hidden="true">{f.icon}</div>
+            <h2 className="font-bangers text-sm m-0">{f.title}</h2>
+            <p className="font-caveat text-xs text-ink3 m-0 mt-0.5">{f.desc}</p>
+          </article>
         ))}
-      </div>
+      </section>
 
       {/* FOOTER */}
-      <div className="mt-6 text-xs font-caveat text-ink3 text-center">
+      <footer className="mt-6 text-xs font-caveat text-ink3 text-center">
         made with ♡ — PICO
-      </div>
+      </footer>
 
       {/* MODAL */}
       {showSteps && (
@@ -155,6 +156,6 @@ export default function EntryPage({ navigate, bw }) {
           </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }

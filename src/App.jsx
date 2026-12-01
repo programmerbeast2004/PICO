@@ -4,6 +4,7 @@ import EntryPage from './components/EntryPage.jsx'
 import BoothPage from './components/BoothPage.jsx'
 import StudioPage from './components/StudioPage.jsx'
 import DeveloperPage from './components/DeveloperPage.jsx'
+import { applyRouteSEO } from './utils/seo.js'
 
 // Decorative halftone + star background
 function Background() {
@@ -91,6 +92,10 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  useEffect(() => {
+    applyRouteSEO(page)
+  }, [page])
 
   useEffect(() => {
     const onRouteChange = () => {

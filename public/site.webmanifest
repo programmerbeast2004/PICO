@@ -1,0 +1,32 @@
+{
+  "name": "PICO — Comic Café Photobooth Studio",
+  "short_name": "PICO ✦",
+  "description": "Free online comic-café 4-cut photobooth studio. Snap photos with front or back camera, customize filters, frames & stickers, export lossless PNGs, and print multi-strip sheets right from your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf8f3",
+  "theme_color": "#111111",
+  "categories": ["photo", "entertainment", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
