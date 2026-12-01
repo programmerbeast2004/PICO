@@ -1,73 +1,138 @@
 import Bunny from './Bunny.jsx'
-//import { BWToggle } from './UI.jsx'
-import { usePhotos } from '../hooks/usePhotos.js'
 
-const TABS = [
-  { id: 'entry',  icon: ' ', label: 'HOME'   },
-  { id: 'booth',  icon: ' ', label: 'BOOTH'  },
-  { id: 'studio', icon: ' ', label: 'STUDIO' },
-]
-
-export default function Header({ page, navigate, bw, setBw }) {
-  const [photos] = usePhotos()
+export default function Header({ page, navigate }) {
+  const tabs = [
+    {
+      id: 'entry',
+      label: 'HOME',
+      icon: (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+      ),
+    },
+    {
+      id: 'booth',
+      label: 'BOOTH',
+      icon: (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      ),
+    },
+    {
+      id: 'studio',
+      label: 'STUDIO',
+      icon: (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
+          <line x1="7" y1="2" x2="7" y2="22" />
+          <line x1="17" y1="2" x2="17" y2="22" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <line x1="2" y1="7" x2="7" y2="7" />
+          <line x1="2" y1="17" x2="7" y2="17" />
+          <line x1="17" y1="17" x2="22" y2="17" />
+          <line x1="17" y1="7" x2="22" y2="7" />
+        </svg>
+      ),
+    },
+    {
+      id: 'developer',
+      label: 'DEVELOPER',
+      icon: (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="16 18 22 12 16 6" />
+          <polyline points="8 6 2 12 8 18" />
+        </svg>
+      ),
+    },
+  ]
 
   return (
     <header
-      className="sticky top-0 z-50 bg-white border-b-[3px] border-ink"
-      style={{ boxShadow: '0 3px 0 #111' }}
+      className="pico-header sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b-[3.5px] border-ink"
+      style={{ boxShadow: '0 4px 0 #111111' }}
     >
-      <div className="max-w-[1200px] mx-auto px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
+      {/* Full-width container: Logo pinned left, nav + utility icons right (stacks cleanly on mobile/tablet) */}
+      <div className="pico-header-inner">
 
-        {/* Logo */}
+        {/* Brand Logo — Far Left */}
         <button
           onClick={() => navigate('entry')}
-          className="flex items-center gap-2 cursor-pointer group"
+          className="flex items-center gap-2.5 cursor-pointer group select-none shrink-0"
           style={{ background: 'none', border: 'none', padding: 0 }}
         >
           <div className="animate-float">
-            <Bunny size={42} wiggle />
+            <Bunny size={40} wiggle />
           </div>
           <div className="text-left">
-            <div className="font-bangers text-2xl leading-none tracking-[10px]">PICO</div>
-            <div className="font-caveat text-[0.72rem] text-ink3 tracking-widest">✦ photobooth studio ✦</div>
+            <div className="font-bangers text-2xl sm:text-3xl leading-none tracking-[7px] sm:tracking-[8px] text-ink">
+              PICO
+            </div>
+            <div className="pico-brand-sub font-caveat text-xs text-ink3 tracking-widest mt-0.5">
+              ✦ photobooth studio ✦
+            </div>
           </div>
         </button>
 
-        {/* Nav tabs */}
-        <nav className="flex gap-1 items-end">
-          {TABS.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => navigate(tab.id)}
-              className="font-bangers tracking-widest cursor-pointer transition-all duration-150 border-[2.5px] border-ink px-4 py-1.5 text-[0.95rem]"
-              style={{
-                background: page === tab.id ? '#111' : '#f0ece0',
-                color: page === tab.id ? 'white' : '#111',
-                borderRadius: '6px 6px 0 0',
-                borderBottom: page === tab.id ? '2.5px solid white' : '2.5px solid #111',
-                marginBottom: page === tab.id ? '-3px' : '0',
-                boxShadow: page === tab.id ? 'none' : '2px 2px 0 #aaa',
-              }}
+        {/* All buttons — Far Right on Desktop, 2-zone responsive bar on Mobile/Tablet */}
+        <div className="pico-header-actions">
+          {/* Navigation tabs */}
+          <nav className="pico-header-nav" aria-label="Main Navigation">
+            {tabs.map((tab) => {
+              const isActive = page === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => navigate(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`pico-nav-btn ${isActive ? 'is-active' : ''}`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="pico-header-divider hidden sm:block w-[1.5px] h-6 bg-ink/20 mx-0.5" />
+
+          {/* External Action Icons: GitHub + Buy Me a Coffee */}
+          <div className="pico-header-utils">
+            {/* Contribute Button — Icon-only with GitHub SVG */}
+            <a
+              href="https://github.com/programmerbeast2004/PICO"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pico-nav-btn pico-nav-icon"
+              title="Contribute on GitHub"
+              aria-label="Contribute on GitHub"
             >
-              {tab.icon} {tab.label}
-            </button>
-          ))}
-        </nav>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M12 .5C5.73.5.75 5.48.75 11.75c0 4.9 3.18 9.06 7.6 10.53.56.1.77-.24.77-.54v-1.9c-3.09.67-3.74-1.49-3.74-1.49-.5-1.28-1.22-1.62-1.22-1.62-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.57 1.19 3.2.91.1-.71.38-1.2.7-1.47-2.47-.28-5.07-1.23-5.07-5.5 0-1.22.43-2.21 1.13-2.99-.11-.28-.49-1.41.11-2.93 0 0 .92-.29 3.02 1.14.88-.24 1.82-.36 2.76-.36s1.88.12 2.76.36c2.1-1.43 3.02-1.14 3.02-1.14.6 1.52.22 2.65.11 2.93.7.78 1.13 1.77 1.13 2.99 0 4.28-2.61 5.22-5.09 5.49.39.33.73.98.73 1.98v2.94c0 .3.2.65.78.54 4.41-1.47 7.59-5.63 7.59-10.53C23.25 5.48 18.27.5 12 .5z" />
+              </svg>
+            </a>
 
-        {/* Right controls */}
-        <div className="flex items-center gap-3">
-          
-
-          {/* Photo counter */}
-          <div
-            className="font-caveat border-2 border-ink px-3 py-1 rounded-full text-sm font-bold transition-all duration-300"
-            style={{
-              background: photos.length === 4 ? '#111' : '#f0ece0',
-              color: photos.length === 4 ? 'white' : '#111',
-              boxShadow: photos.length === 4 ? '2px 2px 0 #555' : 'none',
-            }}
-          >
-            {photos.length}/4 {photos.length === 4 ? '✦ ready!' : '○'.repeat(4 - photos.length)}
+            {/* Buy Me a Coffee Button — Pre-reserved slot so text glides right smoothly on hover */}
+            <div className="pico-coffee-slot">
+              <a
+                href="https://buymeacoffee.com/its.apoorv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pico-nav-btn pico-btn-coffee"
+                title="Support the initiative"
+                aria-label="Support the initiative on Buy Me a Coffee"
+              >
+                <svg viewBox="0 0 35 50" width="12" height="17" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path className="bmc-coffee-fill" d="M18.3715 23.0976C16.5857 23.8665 14.5591 24.7382 11.9326 24.7382C10.8339 24.736 9.74049 24.5844 8.68213 24.2875L10.4987 43.0444C10.563 43.8284 10.9181 44.5594 11.4935 45.0923C12.0689 45.6251 12.8225 45.9208 13.6047 45.9207C13.6047 45.9207 16.1804 46.0552 17.0398 46.0552C17.9648 46.0552 20.7385 45.9207 20.7385 45.9207C21.5205 45.9207 22.274 45.6249 22.8493 45.092C23.4245 44.5592 23.7795 43.8283 23.8438 43.0444L25.7895 22.3173C24.92 22.0187 24.0425 21.8203 23.0533 21.8203C21.3424 21.8196 19.964 22.4122 18.3715 23.0976Z" />
+                  <path d="M34.1896 13.3639L33.916 11.9762C33.6706 10.7312 33.1134 9.55468 31.8426 9.10468C31.4353 8.96073 30.9732 8.89885 30.6608 8.60086C30.3485 8.30288 30.2562 7.84009 30.1839 7.41094C30.0502 6.62326 29.9244 5.83492 29.7873 5.04859C29.6689 4.37257 29.5753 3.61315 29.267 2.99296C28.8657 2.16022 28.033 1.67322 27.205 1.35102C26.7807 1.19173 26.3477 1.05698 25.9081 0.947426C23.8394 0.398542 21.6644 0.196746 19.5362 0.0817228C16.9817 -0.0600379 14.4204 -0.0173274 11.872 0.209526C9.97525 0.383071 7.97745 0.592939 6.17495 1.25281C5.51616 1.49429 4.8373 1.7842 4.33634 2.29609C3.72169 2.92502 3.52104 3.89768 3.96982 4.68199C4.28886 5.23895 4.82927 5.63245 5.40246 5.89276C6.14906 6.22818 6.92877 6.48341 7.72865 6.65421C9.95585 7.14928 12.2626 7.34368 14.538 7.42641C17.0599 7.52878 19.5859 7.44582 22.0958 7.1782C22.7165 7.10959 23.336 7.0273 23.9545 6.93134C24.6828 6.81901 25.1503 5.86115 24.9356 5.19388C24.6788 4.39611 23.9886 4.08669 23.208 4.2071C23.093 4.22526 22.9786 4.24208 22.8636 4.25889L22.7807 4.271C22.5163 4.30463 22.2518 4.33602 21.9874 4.36517C21.4412 4.42437 20.8937 4.4728 20.3448 4.51046C19.1155 4.59656 17.8828 4.63625 16.6508 4.63827C15.4403 4.63827 14.229 4.60396 13.0211 4.52392C12.47 4.48759 11.9202 4.4414 11.3718 4.38535C11.1223 4.35912 10.8735 4.33154 10.6247 4.3006L10.3879 4.27033L10.3364 4.26293L10.091 4.22728C9.58933 4.15127 9.08771 4.06382 8.59144 3.95822C8.54136 3.94704 8.49657 3.91902 8.46446 3.87879C8.43236 3.83855 8.41486 3.7885 8.41486 3.73691C8.41486 3.68533 8.43236 3.63528 8.46446 3.59504C8.49657 3.55481 8.54136 3.52679 8.59144 3.51561H8.6008C9.03086 3.42346 9.46426 3.34476 9.899 3.27615C10.0439 3.25328 10.1893 3.23086 10.3351 3.20888H10.3391C10.6113 3.19072 10.8849 3.14162 11.1557 3.10933C13.5125 2.86279 15.8832 2.77874 18.2513 2.85776C19.4011 2.89139 20.5501 2.95933 21.6945 3.07637C21.9406 3.10193 22.1854 3.12884 22.4302 3.15911C22.5238 3.17054 22.6181 3.18399 22.7124 3.19543L22.9024 3.22301C23.4562 3.30597 24.0071 3.40664 24.5551 3.52503C25.367 3.70261 26.4097 3.76046 26.7709 4.65508C26.8859 4.93894 26.9381 5.25442 27.0016 5.5524L27.0826 5.93245C27.0847 5.93927 27.0863 5.94624 27.0873 5.9533C27.2785 6.85017 27.4701 7.74704 27.6618 8.64391C27.6758 8.71017 27.6762 8.77862 27.6628 8.84501C27.6493 8.9114 27.6225 8.97429 27.5838 9.02977C27.5451 9.08525 27.4955 9.13212 27.4381 9.16746C27.3806 9.2028 27.3165 9.22585 27.2498 9.23517H27.2444L27.1274 9.25132L27.0117 9.26679C26.6452 9.31477 26.2782 9.35961 25.9108 9.40132C25.1871 9.48428 24.4623 9.55603 23.7364 9.61657C22.294 9.7372 20.8486 9.81635 19.4004 9.85401C18.6625 9.87374 17.9247 9.88294 17.1872 9.88159C14.2517 9.87926 11.3188 9.70768 8.40283 9.36769C8.08714 9.33002 7.77145 9.28966 7.45577 9.24863C7.70056 9.28024 7.27786 9.22441 7.19225 9.2123C6.9916 9.18405 6.79095 9.15468 6.5903 9.12419C5.91679 9.02262 5.24729 8.8975 4.57511 8.78786C3.76249 8.65333 2.98531 8.72059 2.25026 9.12419C1.6469 9.45624 1.15857 9.96544 0.850401 10.5838C0.533376 11.243 0.439071 11.9608 0.297279 12.6691C0.155487 13.3774 -0.0652275 14.1395 0.0183763 14.8666C0.198292 16.4359 1.28915 17.7113 2.85823 17.9965C4.33434 18.2655 5.81847 18.4835 7.30662 18.6691C13.1524 19.3892 19.0582 19.4753 24.9223 18.9261C25.3998 18.8812 25.8767 18.8324 26.3529 18.7794C26.5016 18.763 26.6521 18.7802 26.7934 18.8299C26.9347 18.8795 27.0631 18.9603 27.1693 19.0663C27.2755 19.1724 27.3567 19.3009 27.4071 19.4426C27.4575 19.5843 27.4757 19.7356 27.4605 19.8853L27.312 21.3369C27.0128 24.2701 26.7136 27.2031 26.4144 30.1358C26.1023 33.2157 25.7882 36.2953 25.472 39.3747C25.3829 40.242 25.2937 41.109 25.2045 41.9758C25.1189 42.8294 25.1069 43.7099 24.9457 44.5534C24.6915 45.8799 23.7986 46.6945 22.4957 46.9925C21.3021 47.2657 20.0827 47.4091 18.8586 47.4203C17.5016 47.4277 16.1452 47.3672 14.7881 47.3746C13.3395 47.3826 11.5651 47.2481 10.4468 46.1638C9.46426 45.2113 9.32849 43.72 9.19472 42.4306C9.01637 40.7234 8.83957 39.0164 8.66434 37.3097L7.68116 27.8192L7.0451 21.6786C7.0344 21.577 7.0237 21.4768 7.01367 21.3745C6.93742 20.642 6.42176 19.925 5.60913 19.962C4.91354 19.9929 4.12299 20.5875 4.20458 21.3745L4.67611 25.927L5.65126 35.3442C5.92905 38.0191 6.20617 40.6944 6.48262 43.3703C6.53613 43.8828 6.58628 44.3967 6.64247 44.9093C6.94812 47.7102 9.075 49.2196 11.7089 49.6448C13.2472 49.8936 14.8229 49.9448 16.384 49.9703C18.3851 50.0026 20.4063 50.08 22.3747 49.7154C25.2915 49.1773 27.4799 47.2185 27.7922 44.1801C27.8814 43.303 27.9706 42.4256 28.0597 41.548C28.3563 38.6458 28.6523 35.7433 28.9479 32.8406L29.9151 23.3562L30.3585 19.0095C30.3806 18.794 30.4711 18.5913 30.6166 18.4315C30.7621 18.2717 30.9549 18.1633 31.1665 18.1223C32.0005 17.9588 32.7977 17.6796 33.391 17.0413C34.3354 16.0249 34.5233 14.6998 34.1896 13.3639ZM2.81542 14.3016C2.82813 14.2955 2.80472 14.4052 2.79469 14.4563C2.79268 14.3789 2.7967 14.3103 2.81542 14.3016ZM2.89635 14.9312C2.90304 14.9265 2.9231 14.9534 2.94384 14.9857C2.9124 14.9561 2.89234 14.9339 2.89568 14.9312H2.89635ZM2.97594 15.0368C3.0047 15.0859 3.02009 15.1168 2.97594 15.0368V15.0368ZM3.13579 15.1673H3.1398C3.1398 15.172 3.14716 15.1767 3.14984 15.1814C3.1454 15.1762 3.14048 15.1715 3.13513 15.1673H3.13579ZM31.1277 14.9722C30.828 15.2588 30.3766 15.392 29.9305 15.4586C24.9276 16.2052 19.8519 16.5832 14.7942 16.4164C11.1745 16.292 7.59287 15.8877 4.00928 15.3785C3.65815 15.3287 3.27758 15.2642 3.03614 15.0038C2.58133 14.5128 2.80472 13.524 2.9231 12.9307C3.03145 12.3872 3.23879 11.6628 3.88154 11.5854C4.88478 11.467 6.04989 11.8928 7.04243 12.0442C8.2374 12.2276 9.43684 12.3744 10.6407 12.4848C15.7787 12.9556 21.0029 12.8823 26.1181 12.1935C27.0505 12.0675 27.9795 11.9211 28.9051 11.7543C29.7298 11.6056 30.6441 11.3264 31.1424 12.1854C31.4841 12.7706 31.5296 13.5536 31.4768 14.2148C31.4605 14.5029 31.3354 14.7739 31.127 14.9722H31.1277Z" fill="currentColor" />
+                </svg>
+                <span className="pico-coffee-label">SUPPORT THE INITIATIVE</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

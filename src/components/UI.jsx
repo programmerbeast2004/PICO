@@ -1,16 +1,10 @@
-// ── Pill toggle button ──────────────────────────────
+// ── Cool Double-Bordered Toggle button ─────────────────
 export function PillBtn({ active, onClick, children, className = '' }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`font-caveat text-sm px-3 py-1 border-2 border-ink rounded-full cursor-pointer transition-all duration-150 select-none ${className}`}
-      style={{
-        background: active ? '#111' : '#f0ece0',
-        color: active ? '#faf8f3' : '#111',
-        boxShadow: active ? '2px 2px 0 #555' : 'none',
-        transform: active ? 'translate(-1px,-1px)' : 'none',
-        fontWeight: active ? 700 : 500,
-      }}
+      className={`pico-btn pico-btn-sm ${active ? 'is-active' : ''} ${className}`}
     >
       {children}
     </button>
@@ -94,33 +88,5 @@ export function Star({ style = {} }) {
         <polygon points="12,2 15,9 22,9 16,14 18,21 12,16 6,21 8,14 2,9 9,9" />
       </svg>
     </div>
-  )
-}
-
-// ── Dot loader ────────────────────────────────────────
-export function DotLoader() {
-  return (
-    <span className="dot-loader inline-flex items-center">
-      <span /><span /><span />
-    </span>
-  )
-}
-
-// ── B&W Toggle ────────────────────────────────────────
-export function BWToggle({ bw, onChange }) {
-  return (
-    <button
-      onClick={() => onChange(!bw)}
-      title={bw ? 'Switch to Colour' : 'Switch to B&W'}
-      className="flex items-center gap-2 border-2 border-ink px-3 py-1.5 rounded-full font-caveat font-bold text-sm cursor-pointer transition-all duration-200 select-none"
-      style={{
-        background: bw ? '#111' : 'white',
-        color: bw ? 'white' : '#111',
-        boxShadow: '3px 3px 0 #555',
-      }}
-    >
-      <span style={{ fontSize: '1rem' }}>{bw ? '◑' : '◐'}</span>
-      {bw ? 'B&W Mode' : 'Colour Mode'}
-    </button>
   )
 }

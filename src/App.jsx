@@ -3,6 +3,7 @@ import Header from './components/Header.jsx'
 import EntryPage from './components/EntryPage.jsx'
 import BoothPage from './components/BoothPage.jsx'
 import StudioPage from './components/StudioPage.jsx'
+import DeveloperPage from './components/DeveloperPage.jsx'
 
 // Decorative halftone + star background
 function Background() {
@@ -65,15 +66,44 @@ function PageTransition({ children, animKey }) {
   )
 }
 
+const VALID_PAGES = new Set(['entry', 'booth', 'studio', 'developer'])
+
+function getPageFromLocation() {
+  const hashRoute = window.location.hash.replace(/^#\/?/, '').toLowerCase()
+  if (VALID_PAGES.has(hashRoute)) return hashRoute
+  const pathRoute = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (VALID_PAGES.has(pathRoute)) return pathRoute
+  return 'entry'
+}
+
 export default function App() {
-  const [page, setPage]   = useState('entry')
+  const [page, setPage]   = useState(getPageFromLocation)
   const [animKey, setAnimKey] = useState(0)
   const [bw, setBw]       = useState(false)
 
   const navigate = (p) => {
+    const target = VALID_PAGES.has(p) ? p : 'entry'
     setAnimKey(k => k + 1)
-    setPage(p)
+    setPage(target)
+    const nextUrl = target === 'entry' ? '/' : `/${target}`
+    if (window.location.pathname !== nextUrl || window.location.hash) {
+      window.history.pushState({ page: target }, '', nextUrl)
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  useEffect(() => {
+    const onRouteChange = () => {
+      setAnimKey(k => k + 1)
+      setPage(getPageFromLocation())
+    }
+    window.addEventListener('popstate', onRouteChange)
+    window.addEventListener('hashchange', onRouteChange)
+    return () => {
+      window.removeEventListener('popstate', onRouteChange)
+      window.removeEventListener('hashchange', onRouteChange)
+    }
+  }, [])
 
   // Keyboard shortcut: B for B&W toggle
   useEffect(() => {
@@ -95,9 +125,10 @@ export default function App() {
         <Header page={page} navigate={navigate} bw={bw} setBw={setBw} />
 
         <PageTransition animKey={animKey}>
-          {page === 'entry'  && <EntryPage  navigate={navigate} bw={bw} />}
-          {page === 'booth'  && <BoothPage  navigate={navigate} bw={bw} />}
-          {page === 'studio' && <StudioPage navigate={navigate} bw={bw} />}
+          {page === 'entry'     && <EntryPage     navigate={navigate} bw={bw} />}
+          {page === 'booth'     && <BoothPage     navigate={navigate} bw={bw} />}
+          {page === 'studio'    && <StudioPage    navigate={navigate} bw={bw} />}
+          {page === 'developer' && <DeveloperPage navigate={navigate} />}
         </PageTransition>
       </div>
     </>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import Strip from './Strip.jsx'
+import PrintSheetModal from './PrintSheetModal.jsx'
 
 /* ─────────────────────────────────────────────────────────────
    Web Audio synthesizers for authentic photobooth sound effects
@@ -67,6 +68,7 @@ export default function PrintModal({
   isOpen,
   onClose,
   stripProps,
+  refWidth,
   onDownload,
   onShare,
   downloading,
@@ -75,8 +77,8 @@ export default function PrintModal({
   const [progress, setProgress] = useState(0) // 0 to 1
   const [isPrinting, setIsPrinting] = useState(false)
   const [isDone, setIsDone] = useState(false)
-  const [printCount, setPrintCount] = useState(0)
   const [computedScale, setComputedScale] = useState(0.70)
+  const [showSheetModal, setShowSheetModal] = useState(false)
 
   const chamberRef = useRef(null)
   const isGrid = stripProps?.layout === 'grid'
@@ -95,35 +97,47 @@ export default function PrintModal({
     naturalHeight = 440
   }
 
-  // Auto-scale strip so it ALWAYS fits the chamber window cleanly without scrolling
+  // Auto-scale strip so it ALWAYS fits both width & height of chamber cleanly across all devices
   const updateFitScale = useCallback(() => {
     if (!chamberRef.current) return
-    const availH = chamberRef.current.clientHeight || 310
-    const ratio = (availH - 12) / naturalHeight
-    const fit = Math.min(0.85, Math.max(0.48, ratio))
+    const availH = chamberRef.current.clientHeight || 300
+    const availW = chamberRef.current.clientWidth || 300
+    const ratioH = (availH - 12) / naturalHeight
+    const ratioW = (availW - 24) / naturalWidth
+    const fit = Math.min(0.86, Math.max(0.36, Math.min(ratioH, ratioW)))
     setComputedScale(fit)
-  }, [naturalHeight])
+  }, [naturalHeight, naturalWidth])
 
   useEffect(() => {
+    if (!isOpen) return
     updateFitScale()
+    let ro = null
+    if (typeof ResizeObserver !== 'undefined' && chamberRef.current) {
+      ro = new ResizeObserver(updateFitScale)
+      ro.observe(chamberRef.current)
+    }
     window.addEventListener('resize', updateFitScale)
-    return () => window.removeEventListener('resize', updateFitScale)
-  }, [updateFitScale])
+    return () => {
+      window.removeEventListener('resize', updateFitScale)
+      ro?.disconnect()
+    }
+  }, [isOpen, updateFitScale])
 
-  // Escape key handler to close modal
+  // Escape key handler to close modal (defers to nested PrintSheetModal if open)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !showSheetModal) {
         onClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, showSheetModal, onClose])
 
   // Progressive Print Feed Animation
   useEffect(() => {
     if (!isOpen) {
+      setShowSheetModal(false)
       setProgress(0)
       setIsPrinting(false)
       setIsDone(false)
@@ -166,11 +180,7 @@ export default function PrintModal({
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [isOpen, printCount])
-
-  const restartPrint = () => {
-    setPrintCount(c => c + 1)
-  }
+  }, [isOpen])
 
   if (!isOpen) return null
 
@@ -180,13 +190,16 @@ export default function PrintModal({
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-ink/70 backdrop-blur-sm select-none overflow-hidden"
       onClick={onClose}
     >
-      {/* Centered Modal Card — Sized to fit comfortably in viewport without ANY scrolling */}
+      {/* Centered Modal Card — Sized to fit comfortably across mobile, tablet & desktop */}
       <div
-        className="relative w-full max-w-[350px] sm:max-w-[380px] bg-white border-[3.5px] border-ink rounded-3xl shadow-comic-xl flex flex-col items-center justify-between overflow-hidden animate-pop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Memories from PICO strip preview"
+        className="relative w-full max-w-[350px] sm:max-w-[390px] bg-white border-[3.5px] border-ink rounded-3xl shadow-comic-xl flex flex-col items-center justify-between overflow-hidden animate-pop"
         style={{
           boxShadow: '8px 8px 0 #111',
           backgroundImage: 'repeating-linear-gradient(90deg, #fdfbf7, #fdfbf7 14px, #f6f0e4 14px, #f6f0e4 28px)',
-          maxHeight: 'min(90vh, 620px)',
+          maxHeight: 'min(92dvh, 640px)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -207,9 +220,11 @@ export default function PrintModal({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-full border-2 border-ink bg-paper hover:bg-blush font-bangers text-xs flex items-center justify-center cursor-pointer shadow-comic transition-transform hover:scale-110 active:scale-90"
+            className="pico-btn pico-btn-sm pico-btn-icon w-7 h-7 !min-h-0 !p-0"
             title="Close"
+            aria-label="Close"
           >
             ✕
           </button>
@@ -262,11 +277,7 @@ export default function PrintModal({
         {/* ── 3. Strip Chamber Viewport (Clipped at the slot, auto-scaled to fit viewport) ── */}
         <div
           ref={chamberRef}
-          className="relative w-full flex-1 flex flex-col items-center justify-start overflow-hidden px-3 pt-0.5"
-          style={{
-            height: 'clamp(270px, 46vh, 360px)',
-            minHeight: 270,
-          }}
+          className="print-chamber relative w-full flex-1 flex flex-col items-center justify-start overflow-hidden px-3 pt-0.5"
         >
           {/* Subtle paper guide lines in background */}
           <div
@@ -333,48 +344,52 @@ export default function PrintModal({
             </div>
           )}
 
-          {/* When Done: Save & Share Buttons */}
+          {/* When Done: Save, Share & Print */}
           {isDone && (
             <div className="w-full flex flex-col gap-2 animate-fade-in">
-              <div className="flex gap-2 w-full">
-                {/* Primary Download Button */}
+              <div className="flex gap-2.5 w-full">
+                {/* Primary Lossless HD PNG Download Button */}
                 <button
+                  type="button"
                   onClick={onDownload}
                   disabled={downloading}
-                  className="flex-1 font-bangers text-base tracking-[2px] py-2.5 px-3 bg-ink text-white border-[2.5px] border-ink rounded-xl shadow-comic cursor-pointer transition-transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
-                  style={{
-                    boxShadow: '3px 3px 0 #333',
-                  }}
+                  className="pico-btn flex-1 !py-2.5 !px-3"
                 >
-                  <span>⬇</span>
-                  <span>{downloading ? 'SAVING...' : downloaded ? '✓ SAVED!' : 'SAVE JPEG'}</span>
+                  <span>⬇ {downloading ? 'SAVING...' : downloaded ? '✓ SAVED!' : 'SAVE PNG (HD)'}</span>
                 </button>
 
                 {/* Share Button */}
                 <button
+                  type="button"
                   onClick={onShare}
                   disabled={downloading}
-                  className="font-bangers text-base tracking-[2px] py-2.5 px-3.5 bg-blush text-ink border-[2.5px] border-ink rounded-xl shadow-comic cursor-pointer transition-transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
-                  style={{
-                    boxShadow: '3px 3px 0 #111',
-                  }}
+                  className="pico-btn pico-btn-secondary !py-2.5 !px-3.5"
                 >
-                  <span>📤</span>
-                  <span>SHARE</span>
+                  <span>📤 SHARE</span>
                 </button>
               </div>
 
-              {/* Print Another Copy */}
+              {/* Custom Print Sheet Button (named PRINT) */}
               <button
-                onClick={restartPrint}
-                className="font-caveat font-bold text-xs py-0.5 text-ink3 hover:text-ink underline cursor-pointer text-center"
+                type="button"
+                onClick={() => setShowSheetModal(true)}
+                disabled={downloading}
+                className="pico-btn pico-btn-sm is-active w-full"
               >
-                🖨️ Print another copy ✦
+                <span>🖨️ PRINT</span>
               </button>
             </div>
           )}
         </div>
       </div>
+
+      {/* Custom Multi-Strip Print Sheet Composer with Dashed Cut Guides */}
+      <PrintSheetModal
+        isOpen={showSheetModal}
+        onClose={() => setShowSheetModal(false)}
+        stripProps={stripProps}
+        refWidth={refWidth}
+      />
     </div>,
     document.body
   )

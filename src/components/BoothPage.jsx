@@ -10,12 +10,11 @@ function CountdownOverlay({ count, msg }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center z-30 pointer-events-none">
       {msg && (
-        <div className="bubble mb-6 animate-pop">{msg}</div>
+        <div className="bubble mb-4 sm:mb-6 animate-pop">{msg}</div>
       )}
       <div
         key={count}
-        className="font-bangers text-white animate-count-pop"
-        style={{ fontSize: '8rem', lineHeight: 1, textShadow: '5px 5px 0 #000, -1px -1px 0 #000' }}
+        className="font-bangers text-white animate-count-pop booth-countdown-num"
       >
         {count}
       </div>
@@ -23,26 +22,16 @@ function CountdownOverlay({ count, msg }) {
   )
 }
 
-/* ── Shoot button ── */
+/* ── Cool Double-Bordered Shoot button ── */
 function ShootBtn({ label, onClick, disabled, secondary }) {
-  const [anim, setAnim] = useState(false)
   return (
     <button
+      type="button"
       disabled={disabled}
-      onClick={() => { if (disabled) return; setAnim(true); setTimeout(() => setAnim(false), 350); onClick(); }}
-      className="font-bangers border-[3px] border-ink flex-1 py-3 text-lg tracking-widest cursor-pointer transition-all duration-150"
-      style={{
-        background: secondary ? '#f0ece0' : '#111',
-        color: secondary ? '#111' : 'white',
-        borderRadius: 8,
-        boxShadow: disabled ? 'none' : '4px 4px 0 #555',
-        opacity: disabled ? 0.4 : 1,
-        transform: anim ? 'scale(0.93)' : 'none',
-      }}
-      onMouseEnter={e => { if (!disabled) { e.currentTarget.style.transform = 'translate(-2px,-2px)'; e.currentTarget.style.boxShadow = '6px 6px 0 #555' } }}
-      onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = disabled ? 'none' : '4px 4px 0 #555' }}
+      onClick={() => { if (!disabled) onClick() }}
+      className={`pico-btn pico-btn-lg flex-1 !py-3 !px-3 !text-xs sm:!text-sm ${secondary ? 'pico-btn-secondary' : ''}`}
     >
-      {label}
+      <span>{label}</span>
     </button>
   )
 }
@@ -53,15 +42,24 @@ function UploadZone({ onUpload, disabled }) {
   const [drag, setDrag] = useState(false)
   return (
     <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      aria-label="Upload your own photos — drag or click"
       className={`upload-zone w-full text-center py-3 px-4 ${drag ? 'drag-over' : ''} ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
-      onClick={() => fileRef.current?.click()}
-      onDragOver={(e) => {
-      if (e.cancelable) e.preventDefault()
-      setDrag(true)
+      onClick={() => !disabled && fileRef.current?.click()}
+      onKeyDown={(e) => {
+        if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          fileRef.current?.click()
+        }
       }}
-
+      onDragOver={(e) => {
+        if (e.cancelable) e.preventDefault()
+        setDrag(true)
+      }}
       onDragLeave={() => setDrag(false)}
-      onDrop={e => { e.preventDefault(); setDrag(false); onUpload(e.dataTransfer.files) }}
+      onDrop={e => { e.preventDefault(); setDrag(false); if (!disabled) onUpload(e.dataTransfer.files) }}
     >
       <input
         ref={fileRef} type="file" accept="image/*" multiple
@@ -76,7 +74,15 @@ function UploadZone({ onUpload, disabled }) {
 }
 
 export default function BoothPage({ navigate, bw }) {
-  const { videoRef, ready, error } = useCamera()
+  const {
+    videoRef,
+    ready,
+    error,
+    switching,
+    facingMode,
+    canSwitchCamera,
+    switchCamera,
+  } = useCamera()
   const canvasRef = useRef(null)
   const [photos, setPhotos] = usePhotos()
 
@@ -92,7 +98,12 @@ export default function BoothPage({ navigate, bw }) {
   const [liked, setLiked]         = useState(false)
 
   const globalFilter = bw ? 'grayscale(1) contrast(1.15)' : 'none'
-  const videoFilter  = `${filter.css} brightness(${brightness}%) contrast(${contrast}%) ${bw ? 'grayscale(1)' : ''}`
+  const filterParts = []
+  if (filter?.css && filter.css !== 'none') filterParts.push(filter.css)
+  if (brightness !== 100) filterParts.push(`brightness(${brightness}%)`)
+  if (contrast !== 100) filterParts.push(`contrast(${contrast}%)`)
+  if (bw) filterParts.push('grayscale(1)')
+  const videoFilter = filterParts.length > 0 ? filterParts.join(' ') : 'none'
 
   const doCountdown = useCallback((secs) => new Promise(res => {
     if (secs === 0) { res(); return }
@@ -132,50 +143,69 @@ export default function BoothPage({ navigate, bw }) {
       sy = (vh - sHeight) / 2
     }
 
-    // High resolution 1200x900 canvas (true HD 4:3)
-    const outW = 1200
-    const outH = 900
+    // Preserve full native crop resolution (clamped 1440x1080 .. 2400x1800) in lossless PNG
+    const rawW = Math.round(sWidth)
+    const outW = Math.min(2400, Math.max(1440, rawW))
+    const outH = Math.round(outW * 0.75)
 
     c.width  = outW
     c.height = outH
     const ctx = c.getContext('2d')
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    ctx.filter = videoFilter
+    if ('filter' in ctx) {
+      ctx.filter = videoFilter
+    }
 
     // Draw the centered 4:3 crop from camera video
     ctx.drawImage(v, sx, sy, sWidth, sHeight, 0, 0, outW, outH)
-    return c.toDataURL('image/jpeg', 0.98)
+    return c.toDataURL('image/png')
   }, [videoRef, videoFilter])
 
-  const triggerFlash = () => { setFlash(true); setTimeout(() => setFlash(false), 200) }
+  const triggerFlash = () => {
+    setFlash(true)
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try { navigator.vibrate(15) } catch (_) {}
+    }
+    setTimeout(() => setFlash(false), 200)
+  }
 
   const snapOne = useCallback(async () => {
     if (shooting || !ready || photos.length >= 4) return
     setShooting(true)
-    await doCountdown(delay)
+    if (delay > 0) {
+      await doCountdown(delay)
+    }
     triggerFlash()
     const url = captureFrame()
-    if (url) setPhotos(p => [...p, { url, filter: filter.id, label: filter.label }])
+    if (url) setPhotos(p => (p.length < 4 ? [...p, { url, filter: filter.id, label: filter.label }] : p))
     setShooting(false)
   }, [shooting, ready, photos.length, delay, doCountdown, captureFrame, filter, setPhotos])
 
   const snapAll = useCallback(async () => {
-    if (shooting || !ready) return
+    if (shooting || !ready || photos.length >= 4) return
     setShooting(true)
-    setPhotos([])
-    const d = delay > 0 ? delay : 3
-    for (let i = 0; i < 4; i++) {
-      setSeqDots(i)
-      await doCountdown(d)
+    const needed = 4 - photos.length
+    const startIndex = photos.length
+
+    for (let i = 0; i < needed; i++) {
+      setSeqDots(startIndex + i)
+      if (delay > 0) {
+        await doCountdown(delay)
+      }
       triggerFlash()
       const url = captureFrame()
-      if (url) setPhotos(p => [...p, { url, filter: filter.id, label: filter.label }])
-      if (i < 3) await new Promise(r => setTimeout(r, 500))
+      if (url) {
+        setPhotos(p => (p.length < 4 ? [...p, { url, filter: filter.id, label: filter.label }] : p))
+      }
+      if (i < needed - 1) {
+        // Quick 250ms spacing for instant mode; 400ms for timed mode
+        await new Promise(r => setTimeout(r, delay === 0 ? 250 : 400))
+      }
     }
     setSeqDots(-1)
     setShooting(false)
-  }, [shooting, ready, delay, doCountdown, captureFrame, filter, setPhotos])
+  }, [shooting, ready, photos.length, delay, doCountdown, captureFrame, filter, setPhotos])
 
   const handleUpload = (files) => {
     if (!files?.length) return
@@ -184,7 +214,7 @@ export default function BoothPage({ navigate, bw }) {
       reader.onload = e => {
         const img = new Image()
         img.onload = () => {
-          // Center-crop any uploaded image to exactly 4:3 at 1200x900 to prevent any stretching
+          // Center-crop any uploaded image to exactly 4:3 up to 2400x1800 in lossless PNG
           const targetAspect = 4 / 3
           const imgAspect = img.width / img.height
           let sx = 0, sy = 0, sw = img.width, sh = img.height
@@ -195,14 +225,16 @@ export default function BoothPage({ navigate, bw }) {
             sh = img.width / targetAspect
             sy = (img.height - sh) / 2
           }
+          const outW = Math.min(2400, Math.max(1440, Math.round(sw)))
+          const outH = Math.round(outW * 0.75)
           const c = document.createElement('canvas')
-          c.width = 1200
-          c.height = 900
+          c.width = outW
+          c.height = outH
           const ctx = c.getContext('2d')
           ctx.imageSmoothingEnabled = true
           ctx.imageSmoothingQuality = 'high'
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 1200, 900)
-          const croppedUrl = c.toDataURL('image/jpeg', 0.98)
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH)
+          const croppedUrl = c.toDataURL('image/png')
           setPhotos(p => p.length < 4 ? [...p, { url: croppedUrl, filter: 'pf-none', label: 'Uploaded' }] : p)
         }
         img.src = e.target.result
@@ -212,11 +244,11 @@ export default function BoothPage({ navigate, bw }) {
   }
 
   return (
-    <main className="max-w-[1100px] mx-auto px-4 py-4" style={{ filter: globalFilter }}>
-      <div className="flex gap-6 flex-wrap justify-center items-start">
+    <main className="max-w-[1100px] mx-auto px-3 sm:px-4 py-4 sm:py-6" style={{ filter: globalFilter }}>
+      <div className="booth-layout">
 
         {/* ── Camera column ── */}
-        <div className="flex flex-col gap-4 items-center w-full" style={{ maxWidth: 540 }}>
+        <div className="booth-camera-col">
 
           {/* Proper Instagram / Polaroid Live Camera Photo Frame */}
           <div
@@ -260,7 +292,9 @@ export default function BoothPage({ navigate, bw }) {
               {ready && !error && (
                 <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm border border-white/30 px-2.5 py-1 rounded-full pointer-events-none select-none">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                  <span className="font-bangers text-[0.75rem] tracking-[2px] text-white">LIVE VIEW</span>
+                  <span className="font-bangers text-[0.75rem] tracking-[2px] text-white">
+                    LIVE {canSwitchCamera ? `· ${facingMode === 'environment' ? 'BACK' : 'FRONT'}` : 'VIEW'}
+                  </span>
                 </div>
               )}
 
@@ -269,6 +303,37 @@ export default function BoothPage({ navigate, bw }) {
                 <div className="absolute top-3 right-3 z-20 font-caveat font-bold text-xs bg-white/95 text-ink border border-ink px-2.5 py-0.5 rounded-full pointer-events-none select-none shadow-sm">
                   {photos.length}/4 taken
                 </div>
+              )}
+
+              {/* Flip Front / Back Camera Button (shown automatically on multi-camera devices) */}
+              {ready && !error && canSwitchCamera && !shooting && (
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  disabled={switching}
+                  aria-label={facingMode === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
+                  title={facingMode === 'user' ? 'Switch to Back Camera' : 'Switch to Front Camera'}
+                  className="absolute bottom-3 right-3 z-20 inline-flex items-center gap-1.5 bg-black/75 hover:bg-black text-white border border-white/50 px-3 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider cursor-pointer backdrop-blur-sm transition-transform active:scale-95 disabled:opacity-50"
+                  style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={switching ? 'animate-spin' : ''}
+                  >
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                    <path d="M16 16h5v5" />
+                  </svg>
+                  <span>{switching ? 'Switching...' : facingMode === 'user' ? 'Back Cam' : 'Front Cam'}</span>
+                </button>
               )}
 
               {/* Camera error */}
@@ -328,8 +393,10 @@ export default function BoothPage({ navigate, bw }) {
                 <button
                   type="button"
                   onClick={() => setLiked(v => !v)}
-                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-0 flex items-center"
+                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-1 flex items-center"
                   title="Like"
+                  aria-label="Like camera view"
+                  aria-pressed={liked}
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -348,8 +415,9 @@ export default function BoothPage({ navigate, bw }) {
                 <button
                   type="button"
                   onClick={() => setSpeech('Say cheese! ✨')}
-                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-0 flex items-center text-ink"
+                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-1 flex items-center text-ink"
                   title="Comment / Cheerful phrase"
+                  aria-label="Show cheerful phrase"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -368,8 +436,9 @@ export default function BoothPage({ navigate, bw }) {
                 <button
                   type="button"
                   onClick={() => photos.length > 0 && navigate('studio')}
-                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-0 flex items-center text-ink"
+                  className="cursor-pointer transition-transform duration-150 hover:scale-125 active:scale-95 bg-transparent border-none p-1 flex items-center text-ink"
                   title="Send to Studio"
+                  aria-label="Send photos to Studio"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -428,16 +497,16 @@ export default function BoothPage({ navigate, bw }) {
           </div>
 
           {/* Shoot buttons */}
-          <div className="flex gap-3 w-full" style={{ maxWidth: 540 }}>
+          <div className="booth-shoot-row flex gap-3 w-full" style={{ maxWidth: 540 }}>
             <ShootBtn
               label="📸 SNAP ONE"
-              disabled={shooting || !ready || photos.length >= 4}
+              disabled={shooting || switching || !ready || photos.length >= 4}
               onClick={snapOne}
               secondary={false}
             />
             <ShootBtn
-              label="🎞 SNAP ALL 4"
-              disabled={shooting || !ready}
+              label={photos.length === 0 ? "🎞 SNAP ALL 4" : `🎞 SNAP REMAINING (${4 - photos.length})`}
+              disabled={shooting || switching || !ready || photos.length >= 4}
               onClick={snapAll}
               secondary={true}
             />
@@ -448,21 +517,36 @@ export default function BoothPage({ navigate, bw }) {
             <UploadZone onUpload={handleUpload} disabled={photos.length >= 4} />
           </div>
 
+          {/* Instant Studio CTA right under camera on mobile & desktop once photos exist */}
+          {photos.length > 0 && (
+            <div className="w-full" style={{ maxWidth: 540 }}>
+              <button
+                type="button"
+                onClick={() => navigate('studio')}
+                className="pico-btn pico-btn-sm is-active w-full"
+              >
+                <span>🎞 OPEN STUDIO ({photos.length}/4 READY) →</span>
+              </button>
+            </div>
+          )}
+
           {/* Tip */}
           <div className="font-caveat text-xs text-ink3 text-center" style={{ maxWidth: 540 }}>
-            ✦ Snap All 4 uses 3s auto-countdown between shots
+            {delay === 0
+              ? '✦ Instant mode active — shots snap immediately without countdown ♡'
+              : `✦ Countdown timer set to ${delay}s before each shot ♡`}
           </div>
         </div>
 
         {/* ── Controls column ── */}
-        <div className="flex flex-col gap-4" style={{ flex: '1 1 240px', minWidth: 220, maxWidth: 340 }}>
+        <div className="booth-controls-col">
 
           {/* Filters */}
           <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
             <SectionHead>🎨 CAMERA FILTER</SectionHead>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="booth-filter-grid">
               {FILTERS.map(f => (
-                <PillBtn key={f.id} active={filter.id === f.id} onClick={() => setFilter(f)}>
+                <PillBtn key={f.id} active={filter.id === f.id} onClick={() => setFilter(f)} className="w-full">
                   {f.label}
                 </PillBtn>
               ))}
@@ -506,8 +590,11 @@ export default function BoothPage({ navigate, bw }) {
                     />
                     <span className="font-bangers absolute top-1 left-2 text-[0.65rem] text-black/30">{i + 1}</span>
                     <button
+                      type="button"
+                      aria-label={`Remove photo ${i + 1}`}
                       onClick={() => setPhotos(prev => prev.filter((_, idx) => idx !== i))}
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-ink text-paper border-none cursor-pointer text-[0.6rem] flex items-center justify-center"
+                      className="absolute top-1 right-1 w-6 h-6 sm:w-5 sm:h-5 bg-black text-white border border-black cursor-pointer text-[0.65rem] font-bold flex items-center justify-center hover:bg-red-600 transition-colors"
+                      style={{ borderRadius: '0px', boxShadow: '1.5px 1.5px 0 #000' }}
                     >✕</button>
                     <div className="font-caveat text-[0.68rem] text-center text-ink3 bg-paper2 py-px">{p.label}</div>
                   </div>
@@ -516,8 +603,9 @@ export default function BoothPage({ navigate, bw }) {
             )}
             {photos.length > 0 && (
               <button
+                type="button"
                 onClick={() => setPhotos([])}
-                className="font-caveat border-2 border-ink w-full mt-3 py-1 text-sm bg-white cursor-pointer rounded transition-colors duration-150 hover:bg-blush"
+                className="pico-btn pico-btn-sm w-full mt-3"
               >
                 ✕ Clear all photos
               </button>
@@ -527,13 +615,11 @@ export default function BoothPage({ navigate, bw }) {
           {/* Go to studio */}
           {photos.length > 0 && (
             <button
+              type="button"
               onClick={() => navigate('studio')}
-              className="font-bangers border-[3px] border-ink bg-ink text-paper w-full py-3 text-xl tracking-[4px] cursor-pointer rounded-lg animate-bounce-in transition-all duration-150"
-              style={{ boxShadow: '5px 5px 0 #555' }}
-              onMouseEnter={e => { e.currentTarget.style.transform = 'translate(-2px,-2px)'; e.currentTarget.style.boxShadow = '8px 8px 0 #555' }}
-              onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '5px 5px 0 #555' }}
+              className="pico-btn pico-btn-lg w-full"
             >
-              🎞 GO TO STUDIO →
+              <span>🎞 GO TO STUDIO</span>
             </button>
           )}
         </div>

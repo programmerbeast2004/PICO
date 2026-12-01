@@ -1,12 +1,13 @@
 export const FILTERS = [
-  { id: 'pf-bw',     label: 'B&W',     css: 'grayscale(1) contrast(1.2)' },
-  { id: 'pf-manga',  label: 'Manga',   css: 'grayscale(1) contrast(1.9) brightness(1.1)' },
-  { id: 'pf-vintage',label: 'Vintage', css: 'sepia(0.7) contrast(1.1) brightness(0.9)' },
-  { id: 'pf-dreamy', label: 'Dreamy',  css: 'brightness(1.12) saturate(1.4) contrast(0.88)' },
-  { id: 'pf-sketch', label: 'Sketch',  css: 'grayscale(1) contrast(2.2) brightness(1.15)' },
-  { id: 'pf-rose',   label: 'Rosé',    css: 'saturate(1.5) hue-rotate(310deg) brightness(1.06)' },
-  { id: 'pf-fade',   label: 'Fade',    css: 'contrast(0.78) brightness(1.18) saturate(0.45)' },
-  { id: 'pf-comic',  label: 'Comic',   css: 'contrast(1.6) saturate(0.15) brightness(1.08)' },
+  { id: 'pf-none',    label: 'Natural', css: 'none' },
+  { id: 'pf-bw',      label: 'B&W',     css: 'grayscale(1) contrast(1.2)' },
+  { id: 'pf-manga',   label: 'Manga',   css: 'grayscale(1) contrast(1.9) brightness(1.1)' },
+  { id: 'pf-vintage', label: 'Vintage', css: 'sepia(0.7) contrast(1.1) brightness(0.9)' },
+  { id: 'pf-dreamy',  label: 'Dreamy',  css: 'brightness(1.12) saturate(1.4) contrast(0.88)' },
+  { id: 'pf-sketch',  label: 'Sketch',  css: 'grayscale(1) contrast(2.2) brightness(1.15)' },
+  { id: 'pf-rose',    label: 'Rosé',    css: 'saturate(1.5) hue-rotate(310deg) brightness(1.06)' },
+  { id: 'pf-fade',    label: 'Fade',    css: 'contrast(0.78) brightness(1.18) saturate(0.45)' },
+  { id: 'pf-comic',   label: 'Comic',   css: 'contrast(1.6) saturate(0.15) brightness(1.08)' },
 ]
 
 export const FRAMES = [
@@ -47,7 +48,7 @@ export const STICKERS = [
   '🌹','🌺','🌼','🌻','🍓','🍒','🫐','🍡','🧁','🐻'
 ]
 
-export const DELAYS = [0, 3, 5, 10]
+export const DELAYS = [0, 2, 3, 5, 10]
 
 export const SPEECH_MSGS = [
   'Smile! ✨', 'Say cheese!', 'Look cute~', 'Hehe~ ♡',

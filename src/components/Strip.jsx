@@ -73,7 +73,7 @@ export default function Strip({
           background: headerBg,
           color: headerColor,
           padding: '6px 4px',
-          margin: `-${padding}px -${padding}px ${spacing}px`,
+          margin: `-${padding}px -${padding}px 0`,
           borderRadius: `${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0`,
         }}
       >
@@ -93,22 +93,28 @@ export default function Strip({
         {Array.from({ length: displayCount }).map((_, i) => {
           const photo = activePhotos[i]
 
+          const customOuterR = radius > 0 ? Math.max(0, radius - 3) : undefined
+          const innerCornerR =
+            frame === 'fr-rounded' ? 9
+            : frame === 'fr-scallop' ? '17px 2px 17px 2px'
+            : radius > 0 ? Math.max(0, radius - 5) : 0
+
           return (
             <div
               key={i}
               className={`relative ${frame}`}
               style={{
                 width: '100%',
-                borderRadius: radius > 0 ? Math.max(0, radius - 3) : 0,
+                ...(customOuterR !== undefined ? { borderRadius: customOuterR } : {}),
                 boxSizing: 'border-box',
               }}
             >
-              {/* Inner photo wrapper with strictly 4:3 padding-bottom ratio (75%) so html2canvas never stretches */}
+              {/* True locked 4:3 container so photos never stretch on any device or zoom level */}
               <div
                 className="w-full relative overflow-hidden"
                 style={{
-                  paddingBottom: '75%',
-                  borderRadius: radius > 0 ? Math.max(0, radius - 5) : 0,
+                  aspectRatio: '4 / 3',
+                  borderRadius: innerCornerR,
                   backgroundColor: '#f3f0ea',
                 }}
               >

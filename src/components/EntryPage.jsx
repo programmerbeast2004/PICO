@@ -27,7 +27,7 @@ export default function EntryPage({ navigate, bw }) {
   const filter = bw ? 'grayscale(1) contrast(1.15)' : 'none'
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-start px-4 pt-10 pb-6 relative overflow-hidden" style={{ filter }}>
+    <div className="min-h-[calc(100dvh-90px)] flex flex-col items-center justify-start px-4 sm:px-6 pt-8 sm:pt-10 pb-8 relative overflow-hidden" style={{ filter }}>
 
       {/* Stars */}
       <Star style={{ width: 20, height: 20, top: '8%', left: '4%' }} />
@@ -38,60 +38,38 @@ export default function EntryPage({ navigate, bw }) {
 
         {/* Bunny centered */}
         <div className="flex justify-center items-center mb-2">
-          <Bunny size={100} wiggle />
+          <Bunny size={96} wiggle />
         </div>
 
         {/* Title */}
-        <div className="font-bangers text-[3.5rem] tracking-[6px] leading-none">
+        <div className="hero-title font-bangers text-[3.5rem] tracking-[6px] leading-none">
           PICO
         </div>
 
-        <div className="font-bangers text-[1.6rem] tracking-[5px] text-ink3 mb-2">
+        <div className="hero-subtitle font-bangers text-[1.6rem] tracking-[5px] text-ink3 mb-2">
           PHOTOBOOTH STUDIO
         </div>
 
-        <div className="font-caveat text-lg text-ink3 mb-4">
+        <div className="font-caveat text-lg text-ink3 mb-5">
           snap ✦ create ✦ share ♡
         </div>
 
         {/* ENTER BUTTON */}
         <button
+          type="button"
           onClick={() => navigate('booth')}
-          onMouseEnter={() => setHovered('enter')}
-          onMouseLeave={() => setHovered(null)}
-          className="font-bangers text-[1.45rem] tracking-[3px] px-10 py-3 cursor-pointer transition-all duration-150 select-none"
-          style={{
-            border: '3.5px solid #111',
-            background: hovered === 'enter' ? '#ffd1dc' : '#ffffff',
-            color: '#111',
-            borderRadius: '255px 25px 225px 25px / 25px 225px 25px 255px',
-            boxShadow: hovered === 'enter'
-              ? '5px 6px 0 0 #ffffff, 7px 8.5px 0 2.5px #111111'
-              : '4px 5px 0 0 #ffffff, 6px 7.5px 0 2.5px #111111',
-            transform: hovered === 'enter' ? 'translate(-1.5px, -1.5px)' : 'none',
-          }}
+          className="pico-btn pico-btn-lg"
         >
-          📷 ENTER
+          <span>📷 ENTER BOOTH</span>
         </button>
 
         {/* MORE / STEPS BUTTON */}
         <button
+          type="button"
           onClick={() => setShowSteps(true)}
-          onMouseEnter={() => setHovered('steps')}
-          onMouseLeave={() => setHovered(null)}
-          className="mt-4 block mx-auto font-bangers text-sm tracking-[2px] px-6 py-2 cursor-pointer transition-all duration-150 select-none"
-          style={{
-            border: '3px solid #111',
-            background: hovered === 'steps' ? '#ffd1dc' : '#ffffff',
-            color: '#111',
-            borderRadius: '255px 25px 225px 25px / 25px 225px 25px 255px',
-            boxShadow: hovered === 'steps'
-              ? '4px 5px 0 0 #ffffff, 6px 7px 0 2px #111111'
-              : '3px 4px 0 0 #ffffff, 5px 6px 0 2px #111111',
-            transform: hovered === 'steps' ? 'translate(-1px, -1px)' : 'none',
-          }}
+          className="pico-btn pico-btn-sm mt-4"
         >
-          ✦ MORE INFO
+          <span>✦ MORE INFO</span>
         </button>
       </div>
 
@@ -131,7 +109,10 @@ export default function EntryPage({ navigate, bw }) {
           onClick={() => setShowSteps(false)}
         >
           <div
-            className="bg-white border-[4px] border-ink p-5 max-w-lg w-full relative"
+            role="dialog"
+            aria-modal="true"
+            aria-label="How PICO works"
+            className="bg-white border-[4px] border-ink p-4 sm:p-5 max-w-lg w-full relative max-h-[88dvh] flex flex-col"
             style={{
               boxShadow: '8px 8px 0 #111',
               borderRadius: 10,
@@ -140,17 +121,19 @@ export default function EntryPage({ navigate, bw }) {
           >
             {/* Close */}
             <button
+              type="button"
               onClick={() => setShowSteps(false)}
-              className="absolute right-4 top-2 font-bangers"
+              className="pico-btn pico-btn-sm pico-btn-icon !absolute right-3.5 top-3 w-8 h-8 !min-h-0 !p-0"
+              aria-label="Close"
             >
-              ✖
+              ✕
             </button>
 
             <div className="font-bangers text-lg mb-3 text-center">
               HOW IT WORKS ✦
             </div>
 
-            <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto">
+            <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1">
               {HOW_IT_WORKS.map((step) => (
                 <div
                   key={step.step}

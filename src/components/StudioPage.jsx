@@ -4,143 +4,13 @@ import {
   FRAMES, BG_OPTIONS, STICKERS,
   HEADER_BG_COLORS, HEADER_TEXT_COLORS, DATE_STR,
 } from '../utils/constants.js'
-import { PillBtn, SectionHead, ComicCard, TextInput, SliderRow, DotLoader } from './UI.jsx'
+import { PillBtn, SectionHead, ComicCard, TextInput, SliderRow } from './UI.jsx'
 import Strip from './Strip.jsx'
 import Bunny from './Bunny.jsx'
 import PrintModal from './PrintModal.jsx'
-
-/* ─────────────────────────────────────────────
-   Global styles injected once.
-   Key rules:
-   • preview col is a FIXED pixel width — never stretches
-   • panels col gets all remaining space
-   • sliders never overflow their cards
-   • page scroll is never blocked
-───────────────────────────────────────────── */
-const GLOBAL_CSS = `
-  /* ── Base: strip preview col is always fixed width ── */
-  .studio-preview-col {
-    flex-shrink: 0;
-    transition: width 0.2s ease;
-  }
-  .studio-preview-col.layout-strip {
-    width: 205px;
-    min-width: 205px;
-    max-width: 205px;
-  }
-  .studio-preview-col.layout-grid {
-    width: 285px;
-    min-width: 285px;
-    max-width: 285px;
-  }
-
-  /* ── Mobile (≤ 700 px) ── */
-  @media (max-width: 700px) {
-    .studio-layout {
-      flex-direction: column !important;
-      align-items: center !important;
-      gap: 16px !important;
-    }
-    .studio-preview-col {
-      position: static !important;
-    }
-    .studio-preview-col.layout-strip {
-      width: 205px !important;
-      min-width: 205px !important;
-      max-width: 205px !important;
-    }
-    .studio-preview-col.layout-grid {
-      width: min(290px, 92vw) !important;
-      min-width: min(290px, 92vw) !important;
-      max-width: min(290px, 92vw) !important;
-    }
-    .studio-panels-col {
-      width: 100% !important;
-      max-width: 100% !important;
-      flex: unset !important;
-      min-width: 0 !important;
-    }
-    .studio-title {
-      font-size: 1.9rem !important;
-      letter-spacing: 3px !important;
-    }
-    .sticker-grid {
-      grid-template-columns: repeat(6, 1fr) !important;
-    }
-    .studio-main {
-      padding: 0.9rem 0.6rem !important;
-    }
-  }
-
-  /* ── Very small phones (≤ 380 px) ── */
-  @media (max-width: 380px) {
-    .studio-preview-col.layout-strip {
-      width: 185px !important;
-      min-width: 185px !important;
-      max-width: 185px !important;
-    }
-    .studio-preview-col.layout-grid {
-      width: min(270px, 94vw) !important;
-      min-width: min(270px, 94vw) !important;
-      max-width: min(270px, 94vw) !important;
-    }
-    .studio-title {
-      font-size: 1.5rem !important;
-      letter-spacing: 2px !important;
-    }
-    .sticker-grid {
-      grid-template-columns: repeat(5, 1fr) !important;
-    }
-    .studio-main {
-      padding: 0.6rem 0.35rem !important;
-    }
-  }
-
-  /* ── Tablet (701 – 900 px) ── */
-  @media (min-width: 701px) and (max-width: 900px) {
-    .studio-preview-col {
-      position: sticky !important;
-      top: 16px !important;
-    }
-    .studio-panels-col {
-      flex: 1 1 260px !important;
-      max-width: 440px !important;
-    }
-    .sticker-grid {
-      grid-template-columns: repeat(7, 1fr) !important;
-    }
-  }
-
-  /* ── Prevent range inputs overflowing cards on any device ── */
-  .studio-panels-col input[type=range] {
-    width: 100% !important;
-    max-width: 100% !important;
-    display: block !important;
-    box-sizing: border-box !important;
-  }
-
-  /* ── Larger touch target for range inputs on touch devices ── */
-  @media (pointer: coarse) {
-    input[type=range] {
-      height: 32px !important;
-    }
-  }
-`
-
-function useGlobalStyles() {
-  useEffect(() => {
-    const id = 'pico-studio-css'
-    if (document.getElementById(id)) return
-    const tag = document.createElement('style')
-    tag.id = id
-    tag.textContent = GLOBAL_CSS
-    document.head.appendChild(tag)
-  }, [])
-}
+import { exportStripBlob } from '../utils/exportStrip.js'
 
 export default function StudioPage({ navigate, bw }) {
-  useGlobalStyles()
-
   const [photos] = usePhotos()
 
   const [layout,      setLayout]      = useState('strip')  // 'strip' | 'grid'
@@ -230,56 +100,43 @@ export default function StudioPage({ navigate, bw }) {
   const updateSticker = (id, patch) => setStickers(prev => prev.map(s => s.id === id ? { ...s, ...patch } : s))
   const clearStickers = () => setStickers([])
 
-  /* ── Download & Share ── */
+  const currentStripProps = {
+    photos,
+    slotCount,
+    layout,
+    topText,
+    botText,
+    dateText,
+    showDate,
+    bgColor,
+    frame,
+    headerBg,
+    headerColor,
+    spacing,
+    padding,
+    radius,
+    stickers,
+    bw,
+  }
+
+  /* ── Crystal-Clear High-DPI Lossless PNG Download & Share ── */
   const handleDownloadOrShare = async (triggerShare = false) => {
     if (downloading) return
     setDownloading(true)
     try {
-      const html2canvas = (await import('html2canvas')).default
-      const el = stripRef.current
-      if (!el) {
-        setDownloading(false)
-        return
-      }
-
-      // Clone strip element into an offscreen container to avoid mobile scroll, fractional scaling, and viewport clipping
-      const clone = el.cloneNode(true)
-      clone.style.transform = 'none'
-      clone.style.margin = '0'
-      clone.style.boxShadow = 'none'
-
-      const container = document.createElement('div')
-      container.style.position = 'fixed'
-      container.style.top = '0'
-      container.style.left = '-9999px'
-      container.style.zIndex = '-9999'
-      container.style.opacity = '1'
-      container.style.pointerEvents = 'none'
-      container.style.width = `${el.offsetWidth}px`
-      container.appendChild(clone)
-      document.body.appendChild(container)
-
-      // Allow fonts and background images to settle
-      await new Promise(r => setTimeout(r, 60))
-
-      // Ultra high-resolution export (scale 5.5 produces ~1200px - 1700px width print quality)
-      const canvas = await html2canvas(clone, {
-        scale: 5.5,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-        imageTimeout: 0,
+      const refWidth = stripRef.current?.offsetWidth || (layout === 'grid' ? 285 : 205)
+      const { blob } = await exportStripBlob(currentStripProps, {
+        format: 'image/png',
+        quality: 1,
+        scale: 6,
+        refWidth,
       })
 
-      document.body.removeChild(container)
+      if (!blob) throw new Error('Export produced empty image')
+      const filename = `pico-photobooth-${layout}-hd.png`
 
-      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.98))
-      const filename = `pico-photobooth-${layout}.jpg`
-
-      // On mobile devices, attempt native share sheet for seamless Instagram / WhatsApp sharing
       if (triggerShare && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'image/jpeg' })
+        const file = new File([blob], filename, { type: 'image/png' })
         if (navigator.canShare({ files: [file] })) {
           try {
             await navigator.share({
@@ -300,13 +157,12 @@ export default function StudioPage({ navigate, bw }) {
         }
       }
 
-      // Standard download fallback
       const link = document.createElement('a')
       link.download = filename
       const url = URL.createObjectURL(blob)
       link.href = url
       link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      setTimeout(() => URL.revokeObjectURL(url), 2500)
       setDownloaded(true)
       setTimeout(() => setDownloaded(false), 3000)
     } catch (err) {
@@ -321,15 +177,16 @@ export default function StudioPage({ navigate, bw }) {
   /* ── No photos ── */
   if (photos.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6" style={{ filter: globalFilter }}>
+      <div className="min-h-[60vh] px-4 flex flex-col items-center justify-center gap-6" style={{ filter: globalFilter }}>
         <div className="animate-float"><Bunny size={90} wiggle /></div>
         <div className="font-caveat text-xl text-ink3 text-center">No photos yet! Go snap some first ♡</div>
         <button
+          type="button"
           onClick={() => navigate('booth')}
-          className="font-bangers border-[3px] border-ink bg-ink text-paper px-8 py-3 text-xl tracking-widest cursor-pointer rounded-lg"
-          style={{ boxShadow: '5px 5px 0 #555', maxWidth: 280, width: '100%' }}
+          className="pico-btn pico-btn-lg w-full"
+          style={{ maxWidth: 280 }}
         >
-          ← GO TO BOOTH
+          <span>← GO TO BOOTH</span>
         </button>
       </div>
     )
@@ -337,10 +194,10 @@ export default function StudioPage({ navigate, bw }) {
 
   return (
     <main
-      className="studio-main max-w-[1240px] mx-auto px-4 py-8"
+      className="studio-main max-w-[1240px] mx-auto px-3 sm:px-4 py-6 sm:py-8"
     >
       {/* Title */}
-      <div className="text-center mb-8 animate-slide-u">
+      <div className="text-center mb-6 sm:mb-8 animate-slide-u">
         <div className="studio-title font-bangers text-[2.8rem] tracking-[6px] leading-none">
           🎞 STRIP STUDIO
         </div>
@@ -349,15 +206,12 @@ export default function StudioPage({ navigate, bw }) {
         </div>
       </div>
 
-      <div className="studio-layout flex gap-8 flex-wrap justify-center items-start">
+      <div className="studio-layout">
 
         {/* ════════════════════════════════════
             LEFT — Strip preview + actions
         ════════════════════════════════════ */}
-        <div
-          className={`studio-preview-col flex flex-col items-center gap-3 sticky top-24 layout-${layout}`}
-          style={{ width: layout === 'grid' ? 285 : 205 }}
-        >
+        <div className={`studio-preview-col layout-${layout}`}>
           <div className="font-caveat text-xs text-ink3 text-center">
             {layout === 'grid' ? '← your 2×2 card preview →' : '← your strip preview →'}
           </div>
@@ -391,47 +245,18 @@ export default function StudioPage({ navigate, bw }) {
 
           {/* Action buttons */}
           <div className="w-full flex flex-col gap-2.5">
-            {/* Single Primary DONE Button */}
             <button
+              type="button"
               onClick={() => setShowPrintModal(true)}
-              className="group font-bangers border-[3px] border-ink text-xl tracking-[4px] py-3 px-4 cursor-pointer transition-all duration-150 select-none bg-paper hover:bg-blush active:scale-95 shadow-comic-lg hover:shadow-comic"
-              style={{
-                width: '100%',
-                color: '#111',
-                borderRadius: 12,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.transform = 'translate(-2px,-2px)'
-                e.currentTarget.style.boxShadow = '6px 6px 0 #111'
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.transform = ''
-                e.currentTarget.style.boxShadow = '4px 4px 0 #111'
-              }}
+              className="pico-btn pico-btn-lg w-full"
             >
-              <span className="text-xl group-hover:rotate-12 transition-transform">✨</span>
-              <span>DONE</span>
-              <span className="text-xl group-hover:-rotate-12 transition-transform">🖨️</span>
+              <span>DONE & PRINT</span>
             </button>
 
-            {/* Clear stickers */}
             <button
+              type="button"
               onClick={clearStickers}
-              className="font-caveat border-2 border-ink text-sm cursor-pointer transition-colors duration-150 hover:bg-blush"
-              style={{
-                width: '100%',
-                padding: '0.32rem 0',
-                background: '#f0ece0',
-                borderRadius: 8,
-                display: 'block',
-                textAlign: 'center',
-                boxSizing: 'border-box',
-              }}
+              className="pico-btn pico-btn-sm w-full"
             >
               ✕ Clear all stickers
             </button>
@@ -447,10 +272,7 @@ export default function StudioPage({ navigate, bw }) {
             min-width:0 prevents flex blowout
             on narrow phones.
         ════════════════════════════════════ */}
-        <div
-          className="studio-panels-col flex flex-col gap-4"
-          style={{ flex: '1 1 280px', maxWidth: 560, minWidth: 0 }}
-        >
+        <div className="studio-panels-col">
 
           {/* Format & Layout slots */}
           <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
@@ -504,7 +326,7 @@ export default function StudioPage({ navigate, bw }) {
                 <button
                   key={opt.value}
                   onClick={() => setBgColor(opt.value)}
-                  className="font-caveat border-2 border-ink px-3 py-1 text-xs rounded-full cursor-pointer transition-all duration-150"
+                  className="font-sans font-extrabold uppercase px-3 py-1.5 text-xs cursor-pointer transition-all duration-120"
                   style={{
                     background:
                       opt.value === 'stripe' ? 'repeating-linear-gradient(45deg,#fff,#fff 3px,#eee 3px,#eee 6px)'
@@ -512,10 +334,13 @@ export default function StudioPage({ navigate, bw }) {
                       : opt.value === 'hatch' ? 'repeating-linear-gradient(0deg,transparent,transparent 5px,#ddd 5px,#ddd 6px),repeating-linear-gradient(90deg,transparent,transparent 5px,#ddd 5px,#ddd 6px) #fafafa'
                       : opt.value,
                     backgroundSize: opt.value === 'stripe' ? '12px 12px' : opt.value === 'dots' ? '7px 7px' : undefined,
-                    outline: bgColor === opt.value ? '2.5px solid #111' : 'none',
-                    outlineOffset: 2,
-                    color: opt.value === '#111111' ? 'white' : '#111',
-                    fontWeight: bgColor === opt.value ? 700 : 500,
+                    border: '2px solid #111111',
+                    borderRadius: '0px',
+                    outline: bgColor === opt.value ? '2px solid #111111' : (opt.value === '#111111' ? '1.5px solid #ffffff' : '1.5px solid #111111'),
+                    outlineOffset: '-4px',
+                    boxShadow: bgColor === opt.value ? '4px 4px 0 #111111' : '2.5px 2.5px 0 #111111',
+                    color: opt.value === '#111111' ? '#ffffff' : '#111111',
+                    fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif",
                   }}
                 >
                   {opt.label}
@@ -586,16 +411,20 @@ export default function StudioPage({ navigate, bw }) {
           {/* Stickers */}
           <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
             <SectionHead>✨ STICKERS — click to add</SectionHead>
-            <div
-              className="sticker-grid grid gap-1.5"
-              style={{ gridTemplateColumns: 'repeat(8, 1fr)' }}
-            >
+            <div className="sticker-grid">
               {STICKERS.map((s, i) => (
                 <button
+                  type="button"
                   key={i}
                   onClick={() => addSticker(s)}
-                  className="border-2 border-ink text-xl cursor-pointer transition-all duration-150 hover:scale-125 hover:bg-white"
-                  style={{ padding: '3px 0', background: '#f0ece0', borderRadius: 6, lineHeight: 1.4 }}
+                  className="border-2 border-black text-xl cursor-pointer transition-all duration-120 hover:scale-110 active:scale-95 hover:bg-white flex items-center justify-center select-none min-h-[38px]"
+                  style={{
+                    padding: '4px 0',
+                    background: '#f6f6f6',
+                    borderRadius: '0px',
+                    boxShadow: '3px 3px 0 #000000',
+                    lineHeight: 1.3,
+                  }}
                 >
                   {s}
                 </button>
@@ -639,8 +468,11 @@ export default function StudioPage({ navigate, bw }) {
                       </div>
                     </div>
                     <button
+                      type="button"
+                      aria-label="Remove sticker"
                       onClick={() => removeSticker(s.id)}
-                      className="w-6 h-6 rounded-full bg-ink text-paper border-none cursor-pointer text-[0.65rem] flex-shrink-0 flex items-center justify-center"
+                      className="w-7 h-7 sm:w-6 sm:h-6 bg-black text-white border border-black cursor-pointer text-[0.7rem] flex-shrink-0 flex items-center justify-center hover:bg-red-600 active:scale-95 transition-colors"
+                      style={{ borderRadius: '0px', boxShadow: '2px 2px 0 #000' }}
                     >✕</button>
                   </div>
                 ))}
@@ -651,28 +483,30 @@ export default function StudioPage({ navigate, bw }) {
         </div>
       </div>
 
+      {/* Mobile & Portrait-Tablet Quick Bar (always keeps Preview jump & Print one tap away) */}
+      <div className="studio-mobile-dock" aria-label="Quick Studio Actions">
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="pico-btn pico-btn-sm is-active shrink-0"
+        >
+          <span>↑ PREVIEW</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowPrintModal(true)}
+          className="pico-btn pico-btn-sm flex-1"
+        >
+          <span>🖨️ DONE & PRINT</span>
+        </button>
+      </div>
+
       {/* Elegant Photobooth Print Modal */}
       <PrintModal
         isOpen={showPrintModal}
         onClose={() => setShowPrintModal(false)}
-        stripProps={{
-          photos,
-          slotCount,
-          layout,
-          topText,
-          botText,
-          dateText,
-          showDate,
-          bgColor,
-          frame,
-          headerBg,
-          headerColor,
-          spacing,
-          padding,
-          radius,
-          stickers,
-          bw,
-        }}
+        stripProps={currentStripProps}
+        refWidth={stripRef.current?.offsetWidth}
         onDownload={() => handleDownloadOrShare(false)}
         onShare={() => handleDownloadOrShare(true)}
         downloading={downloading}

@@ -57,14 +57,30 @@
     box-sizing: border-box;
   }
 
+  html,
   body {
     margin: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   input[type=checkbox] {
     accent-color: #111;
     cursor: pointer;
+  }
+
+  @media (pointer: coarse) {
+    input[type=range] {
+      height: 7px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+    }
   }
 }
 
@@ -357,3 +373,673 @@
     transform: rotate(10deg);
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   MASTER BUTTON SYSTEM — Double-Bordered Comic Cafe UI
+   Unified hover, active, disabled, focus-visible & touch feedback
+   ══════════════════════════════════════════════════════════════════════ */
+.pico-btn,
+.pico-nav-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  background-color: #111111;
+  color: #ffffff !important;
+  padding: 8px 16px;
+  min-height: 38px;
+  font-size: 12.5px;
+  font-weight: 800 !important;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  text-decoration: none;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  border: 2px solid #111111;
+  border-radius: 0px !important;
+  outline: 1.5px solid #ffffff;
+  outline-offset: -4.5px;
+  box-shadow: 4.5px 4.5px 0px #111111;
+  text-shadow: none !important;
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.14s ease,
+    color 0.14s ease,
+    outline-color 0.14s ease;
+  cursor: pointer;
+  z-index: 1;
+  white-space: nowrap;
+  user-select: none;
+  touch-action: manipulation;
+  transform: none;
+}
+
+.pico-btn svg,
+.pico-nav-btn svg {
+  flex-shrink: 0;
+  color: currentColor;
+  transition: transform 0.18s ease;
+  filter: none;
+}
+
+.pico-btn.pico-btn-secondary {
+  background-color: #222222;
+}
+
+/* Pointer hover (prevents sticky hover states on touchscreens) */
+@media (hover: hover) and (pointer: fine) {
+  .pico-btn:not(.pico-btn-coffee):not(:disabled):hover,
+  .pico-nav-btn:not(.pico-btn-coffee):not(:disabled):hover {
+    background-color: #222222 !important;
+    color: #ffffff !important;
+    transform: translate(-1.5px, -1.5px);
+    box-shadow: 6px 6px 0px #111111 !important;
+    outline-color: #ffffff !important;
+  }
+
+  .pico-btn:not(.pico-btn-coffee):not(:disabled):hover svg,
+  .pico-nav-btn:not(.pico-btn-coffee):not(:disabled):hover svg {
+    transform: scale(1.1);
+  }
+}
+
+.pico-btn:focus-visible,
+.pico-nav-btn:focus-visible {
+  box-shadow: 0 0 0 3px #FFDD00, 5px 5px 0px #111111 !important;
+}
+
+/* Active tactile press across mouse & touch */
+.pico-btn:not(:disabled):active,
+.pico-nav-btn:not(:disabled):active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 2px 2px 0px #111111 !important;
+}
+
+.pico-btn:disabled,
+.pico-nav-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* Active Selected Tab / Pill: Warm Cafe Creme */
+.pico-btn.is-active,
+.pico-nav-btn.is-active {
+  background-color: #f7f1e6 !important;
+  color: #111111 !important;
+  border-color: #111111 !important;
+  outline: 1.5px solid #111111 !important;
+  outline-offset: -4.5px !important;
+  box-shadow: 4.5px 4.5px 0px #111111;
+  transform: translate(-1px, -1px);
+  text-shadow: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pico-btn.is-active:not(:disabled):hover,
+  .pico-nav-btn.is-active:not(:disabled):hover {
+    background-color: #efe6d5 !important;
+    color: #111111 !important;
+    outline-color: #111111 !important;
+    box-shadow: 6px 6px 0px #111111 !important;
+  }
+}
+
+.pico-btn.is-active svg,
+.pico-nav-btn.is-active svg {
+  color: #111111;
+  filter: none;
+}
+
+/* Icon-only nav button (GitHub contribute, resting coffee button) */
+.pico-nav-btn.pico-nav-icon,
+.pico-btn.pico-btn-icon {
+  padding: 8px 12px;
+  gap: 0;
+}
+
+/* Buy Me a Coffee — Pre-reserved slot + animated glide-out text on hover */
+.pico-coffee-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .pico-coffee-slot {
+    width: 236px;
+  }
+}
+
+.pico-nav-btn.pico-btn-coffee {
+  padding: 8px 12px;
+  gap: 0;
+  overflow: hidden;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.25s ease,
+    color 0.25s ease,
+    outline-color 0.25s ease,
+    padding 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pico-nav-btn.pico-btn-coffee .pico-coffee-label {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  font-size: 11.5px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  transform: translateX(-10px);
+  transition:
+    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    margin-left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pico-nav-btn.pico-btn-coffee .bmc-coffee-fill {
+  fill: #FFDD00;
+  transition: fill 0.22s ease;
+}
+
+.pico-nav-btn.pico-btn-coffee:hover,
+.pico-nav-btn.pico-btn-coffee:focus-visible,
+.pico-nav-btn.pico-btn-coffee:active {
+  background-color: #FFDD00 !important;
+  color: #000000 !important;
+  border-color: #111111 !important;
+  outline-color: #000000 !important;
+  box-shadow: 6px 6px 0px #111111 !important;
+  padding: 8px 15px;
+}
+
+.pico-nav-btn.pico-btn-coffee:hover .pico-coffee-label,
+.pico-nav-btn.pico-btn-coffee:focus-visible .pico-coffee-label {
+  max-width: 205px;
+  opacity: 1;
+  margin-left: 9px;
+  transform: translateX(0);
+  transition:
+    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease 0.08s,
+    margin-left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pico-nav-btn.pico-btn-coffee:hover svg,
+.pico-nav-btn.pico-btn-coffee:focus-visible svg {
+  color: #000000 !important;
+  transform: scale(1.16) rotate(-5deg);
+}
+
+.pico-nav-btn.pico-btn-coffee:hover .bmc-coffee-fill,
+.pico-nav-btn.pico-btn-coffee:focus-visible .bmc-coffee-fill,
+.pico-nav-btn.pico-btn-coffee:active .bmc-coffee-fill {
+  fill: #FFFFFF;
+}
+
+/* Large Action Button (Hero Enter, Studio Done, Shutter, Go to Studio) */
+.pico-btn-lg {
+  padding: 13px 26px;
+  min-height: 48px;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  border-width: 2.5px;
+  outline-offset: -5.5px;
+  outline-width: 1.5px;
+  box-shadow: 5.5px 5.5px 0px #111111;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  text-shadow: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pico-btn-lg:not(:disabled):hover {
+    box-shadow: 7px 7px 0px #111111 !important;
+  }
+}
+
+.pico-btn-lg:not(:disabled):active {
+  box-shadow: 2px 2px 0px #111111 !important;
+}
+
+/* Small Button / Pill (Filters, Timer Delays, Studio Chips) */
+.pico-btn-sm {
+  padding: 6px 13px;
+  min-height: 34px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  border-width: 2px;
+  outline-offset: -4px;
+  outline-width: 1.5px;
+  box-shadow: 3.5px 3.5px 0px #111111;
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+  text-shadow: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pico-btn-sm:not(:disabled):hover {
+    box-shadow: 4.5px 4.5px 0px #111111 !important;
+  }
+}
+
+.pico-btn-sm:not(:disabled):active {
+  box-shadow: 1.5px 1.5px 0px #111111 !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SUPER MEDIA QUERY ASSEMBLE — ALL DEVICES RESPONSIVE LAYOUT SYSTEM
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Safe-area header & root */
+.pico-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pico-header-inner {
+  width: 100%;
+  padding: 12px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pico-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.pico-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pico-header-utils {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Booth & Studio Responsive Grids */
+.booth-layout {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.booth-camera-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  max-width: 540px;
+}
+
+.booth-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1 1 280px;
+  min-width: 240px;
+  max-width: 350px;
+  width: 100%;
+}
+
+.booth-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.booth-countdown-num {
+  font-size: clamp(4.2rem, 16vw, 8rem);
+  line-height: 1;
+  text-shadow: 5px 5px 0 #000, -1px -1px 0 #000;
+}
+
+.studio-layout {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.studio-preview-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 86px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overflow-x: visible;
+  padding: 2px 6px 10px 2px;
+  transition: width 0.2s ease;
+  scrollbar-width: thin;
+}
+
+.studio-preview-col.layout-strip {
+  width: 214px;
+}
+
+.studio-preview-col.layout-grid {
+  width: 292px;
+}
+
+.studio-panels-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1 1 320px;
+  max-width: 560px;
+  min-width: 0;
+  width: 100%;
+}
+
+.studio-panels-col input[type=range] {
+  width: 100%;
+  max-width: 100%;
+  display: block;
+}
+
+.studio-mobile-dock {
+  display: none;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Print Chamber Fluid Fit */
+.print-chamber {
+  height: clamp(230px, 44dvh, 360px);
+  min-height: 210px;
+}
+
+/* ── 1. Compact Laptops & Landscape Tablets (900px – 1140px) ── */
+@media (max-width: 1140px) {
+  .pico-header-inner {
+    padding: 11px 20px;
+    gap: 10px;
+  }
+
+  .pico-header-nav,
+  .pico-header-actions,
+  .pico-header-utils {
+    gap: 7px;
+  }
+
+  .pico-nav-btn:not(.pico-nav-icon):not(.pico-btn-coffee) {
+    padding: 7px 12px;
+    font-size: 11.5px;
+    letter-spacing: 0.9px;
+  }
+
+  .pico-coffee-slot {
+    width: 222px;
+  }
+}
+
+/* ── 2. Tablets & Stacked Viewports (<= 899px) ── */
+@media (max-width: 899px) {
+  .pico-header-inner {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    gap: 10px;
+  }
+
+  .pico-header-actions {
+    display: contents;
+  }
+
+  .pico-header-utils {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .pico-header-divider {
+    display: none !important;
+  }
+
+  .pico-header-nav {
+    order: 3;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .pico-header-nav .pico-nav-btn {
+    flex: 1 0 auto;
+    width: auto;
+    min-width: max-content;
+    padding: 8px 14px;
+    font-size: 11.5px;
+    letter-spacing: 0.9px;
+  }
+
+  /* Match camera width when stacked on tablet/mobile */
+  .booth-controls-col {
+    flex: 1 1 100%;
+    max-width: 540px;
+  }
+
+  /* Never let tall preview strip stick over edit panels on mobile/tablet */
+  .studio-preview-col {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .studio-preview-col.layout-grid {
+    width: min(290px, 92vw);
+  }
+
+  .studio-panels-col {
+    flex: 1 1 100%;
+    max-width: 560px;
+  }
+
+  .studio-main {
+    padding-bottom: 84px !important;
+  }
+
+  .studio-mobile-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 3px solid #111111;
+    box-shadow: 0 -3px 0 rgba(17, 17, 17, 0.08);
+  }
+}
+
+/* ── 3. Standard Mobile Phones (<= 639px) ── */
+@media (max-width: 639px) {
+  .pico-header-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .pico-brand-sub {
+    display: none;
+  }
+
+  .pico-coffee-slot {
+    width: auto;
+  }
+
+  .pico-header-nav {
+    gap: 6px;
+  }
+
+  .pico-header-nav .pico-nav-btn {
+    padding: 7px 11px;
+    font-size: 10.5px;
+    letter-spacing: 0.5px;
+    gap: 5px;
+    min-height: 36px;
+    outline-offset: -3.5px;
+  }
+
+  .pico-header-nav .pico-nav-btn.is-active {
+    outline-offset: -3.5px !important;
+  }
+
+  .pico-header-nav .pico-nav-btn svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .pico-btn {
+    padding: 8px 14px;
+    font-size: 11.5px;
+    letter-spacing: 0.8px;
+  }
+
+  .pico-btn-lg {
+    padding: 12px 20px;
+    font-size: 13px;
+    letter-spacing: 1.2px;
+  }
+
+  .pico-btn-sm {
+    padding: 6px 12px;
+    font-size: 11px;
+    letter-spacing: 0.7px;
+  }
+
+  .sticker-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .studio-main {
+    padding-top: 20px !important;
+    padding-bottom: 28px !important;
+  }
+
+  .studio-title {
+    font-size: 2.15rem !important;
+    letter-spacing: 4px !important;
+  }
+
+  .hero-title {
+    font-size: 2.9rem !important;
+  }
+
+  .hero-subtitle {
+    font-size: 1.25rem !important;
+    letter-spacing: 3.5px !important;
+  }
+}
+
+/* ── 4. Touch-First Devices (No Hover Capability) ── */
+@media (hover: none) and (pointer: coarse) {
+  /* Guarantee effortless tapping on small action pills & coffee button */
+  .pico-btn-sm {
+    min-height: 38px;
+  }
+
+  /* On mobile touchscreens, highlight coffee button in signature yellow on tap */
+  .pico-nav-btn.pico-btn-coffee:active {
+    background-color: #FFDD00 !important;
+    color: #000000 !important;
+    outline-color: #000000 !important;
+  }
+}
+
+/* ── 5. Ultra-Compact Phones (<= 460px) ── */
+@media (max-width: 460px) {
+  .pico-header-nav {
+    gap: 5px;
+  }
+
+  .pico-header-nav .pico-nav-btn svg {
+    display: none;
+  }
+
+  .pico-header-nav .pico-nav-btn {
+    padding: 7px 10px;
+    font-size: 10px;
+    letter-spacing: 0.45px;
+  }
+
+  .booth-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .booth-shoot-row {
+    flex-direction: column;
+  }
+
+  .sticker-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .dev-stamps {
+    transform: scale(0.86);
+    transform-origin: center;
+  }
+}
+
+/* ── 6. Short Landscape Phones & Small Heights (<= 600px height) ── */
+@media (max-height: 600px) {
+  .print-chamber {
+    height: clamp(165px, 36dvh, 250px);
+    min-height: 165px;
+  }
+}
+
+/* ── 7. Accessibility: Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .scan-line,
+  .dot-loader span {
+    animation: none !important;
+  }
+
+  .pico-btn,
+  .pico-nav-btn,
+  .pico-btn-coffee,
+  .pico-coffee-label {
+    transition: none !important;
+  }
+}
+
