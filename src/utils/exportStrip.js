@@ -264,10 +264,16 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
     footerH +
     padding // bottom container padding
 
+  // Auto-maximize safe HiDPI export scale (up to 8x within cross-browser 4096px canvas limit)
+  const safeMaxScale = Math.max(4, Math.floor(3960 / Math.max(baseW, totalLogicalH)))
+  const renderScale = Math.min(8, Math.max(scale, safeMaxScale))
+
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(baseW * scale)
-  canvas.height = Math.round(totalLogicalH * scale)
+  canvas.width = Math.round(baseW * renderScale)
+  canvas.height = Math.round(totalLogicalH * renderScale)
   const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
   // Decode all photos + bunny watermark in parallel
   const [loadedImgs, bunnyImg] = await Promise.all([
@@ -276,7 +282,7 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   ])
 
   ctx.save()
-  ctx.scale(scale, scale)
+  ctx.scale(renderScale, renderScale)
 
   // Clip outer strip container
   const outerR = Math.max(0, radius)

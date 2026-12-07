@@ -89,11 +89,13 @@ export function useCamera() {
         return
       }
 
-      // Prioritize Full HD 1080p front camera, gracefully falling back to rear/default hardware
+      // Prioritize native high-res 4:3 sensor resolution first (avoids 16:9->4:3 double-crop loss), then Full HD / HD fallbacks
       const initialConstraints = [
+        { video: { facingMode: 'user', width: { ideal: 2560, min: 1280 }, height: { ideal: 1920, min: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false },
         { video: { facingMode: 'user', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
         { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
         { video: { facingMode: 'user' }, audio: false },
+        { video: { facingMode: 'environment', width: { ideal: 2560, min: 1280 }, height: { ideal: 1920, min: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false },
         { video: { facingMode: 'environment', width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
         { video: true, audio: false },
       ]
@@ -138,6 +140,7 @@ export function useCamera() {
 
     // 1. Try explicit facingMode switch (mobile phones, tablets, 2-in-1 laptops)
     let nextStream = await acquireStream([
+      { video: { facingMode: { exact: nextFacing }, width: { ideal: 2560, min: 1280 }, height: { ideal: 1920, min: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false },
       { video: { facingMode: { exact: nextFacing }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
       { video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
       { video: { facingMode: { exact: nextFacing } }, audio: false },
@@ -153,6 +156,7 @@ export function useCamera() {
       for (const cam of ordered) {
         if (!cam.deviceId) continue
         nextStream = await acquireStream([
+          { video: { deviceId: { exact: cam.deviceId }, width: { ideal: 2560, min: 1280 }, height: { ideal: 1920, min: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false },
           { video: { deviceId: { exact: cam.deviceId }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
           { video: { deviceId: { exact: cam.deviceId } }, audio: false },
         ])

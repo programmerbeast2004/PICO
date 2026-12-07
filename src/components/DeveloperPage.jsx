@@ -78,201 +78,166 @@ export default function DeveloperPage({ navigate }) {
   const [imgError, setImgError] = useState(false)
 
   return (
-    <main className="max-w-[820px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <article
-        className="bg-white rounded-2xl border-2 border-ink/15 p-6 sm:p-12 md:p-14"
-        style={{
-          fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif",
-          boxShadow: '6px 6px 0px rgba(17, 17, 17, 0.09)',
-        }}
+    <main className="max-w-[1080px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+      <div
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch"
+        style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
       >
-        {/* Top Tag + Headline ("About PICO" with signature warm curved underline) */}
-        <header className="mb-6">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[2px] uppercase text-[#888] mb-2">
-            <span>✦</span>
-            <span>BEHIND THE BOOTH</span>
-          </div>
-
-          <h1 className="text-[2.25rem] sm:text-[2.85rem] font-extrabold tracking-tight text-[#111111] leading-[1.12]">
-            About{' '}
-            <span className="relative inline-block pb-1">
-              PICO
-              <svg
-                viewBox="0 0 120 12"
-                fill="none"
-                className="absolute left-0 -bottom-0.5 w-full h-[10px] pointer-events-none"
-                preserveAspectRatio="none"
-              >
-                <path
-                  d="M2 7.5 C 34 2.5, 86 2.5, 118 6.8"
-                  stroke="#F59E0B"
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-          </h1>
-
-          <p className="mt-5 text-[16px] sm:text-[17px] font-normal leading-[1.7] text-[#333333] max-w-[650px]">
-            PICO captures the tiny thrill of ducking behind a photobooth curtain.
-            Four quick countdowns, a warm paper strip, and a memory you actually want to keep.
-          </p>
-        </header>
-
-        {/* Quote Card + 3 Tilted Overlapping Stamps */}
-        <section className="flex flex-col md:flex-row items-center gap-7 md:gap-9 my-8 sm:my-10">
-          <div className="flex-1 w-full bg-[#f7f7f7] border border-black/[0.06] rounded-2xl px-6 py-5 sm:px-7 sm:py-6">
-            <blockquote className="text-[14.5px] sm:text-[15.5px] italic font-normal leading-[1.72] text-[#3a3a3a]">
-              “Some moments aren’t meant to get buried inside a camera roll of ten thousand photos.
-              I wanted a cozy little corner on the internet that feels like stepping into a comic café booth with your favorite people.”
-            </blockquote>
-            <div className="mt-3.5 text-[13px] font-medium text-[#777777]">
-              Apoorv Mehrotra
-            </div>
-          </div>
-
-          <PICOStamps />
-        </section>
-
-        {/* The Idea Behind PICO */}
-        <section className="space-y-4 text-[15.5px] sm:text-[16px] font-normal leading-[1.78] text-[#2b2b2b]">
-          <p>
-            PICO is a browser-first comic café photobooth and strip studio — a simple, playful space
-            to snap 4-cut sequences, switch camera moods, decorate with hand-drawn doodles and stickers,
-            and download keepsake strips in seconds.
-          </p>
-          <p>
-            Physical photobooths are harder to stumble across now, yet those goofy four-frame moments
-            deserve a home. Strips are more than quick snapshots — they’re tiny time capsules, inside jokes,
-            and souvenirs of an ordinary afternoon. Think of PICO as your neighborhood photobooth, reimagined. Hope you enjoy it.
-          </p>
-        </section>
-
-        {/* Divider */}
-        <hr className="border-t border-black/10 my-9 sm:my-10" />
-
-        {/* My Story & Developer Bio */}
-        <section>
-          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#111111]">
-              My Story
-            </h2>
-            <span className="font-caveat text-lg text-[#777777]">
-              ✦ crafted with love & caffeine ✦
-            </span>
-          </div>
-
-          <div className="space-y-4 text-[15.5px] sm:text-[16px] font-normal leading-[1.78] text-[#2b2b2b]">
-            <p>
-              Hey! I’m <strong className="font-bold text-[#111111]">Apoorv Mehrotra</strong>, a developer and creative builder from Lucknow, India.
-              I’ve always loved software that feels personal and tactile — the kind of small web projects with sketched margins,
-              snappy micro-interactions, and a little bit of soul.
-            </p>
-            <p>
-              PICO started as a cozy experiment to blend my love for playful web interfaces, comic-style illustration,
-              and nostalgic 4-cut photobooth strips into something anyone can open right in their browser with zero sign-up or clutter.
-            </p>
-          </div>
-
-          {/* Cute Developer & Portfolio Showcase Card */}
-          <div
-            className="mt-8 bg-[#faf8f3] border-2 border-[#111111] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5"
-            style={{ boxShadow: '4.5px 4.5px 0px #111111' }}
-          >
-            {/* Mini Polaroid Avatar Frame */}
-            <div
-              className="relative shrink-0 bg-white p-2 pb-4 border-2 border-[#111111] rounded-lg -rotate-2 hover:rotate-0 transition-transform duration-300"
-              style={{ boxShadow: '3px 3px 0px #111111' }}
-            >
-              {/* Cute masking tape accent */}
-              <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-10 h-3.5 bg-[#f7f1e6] border border-[#111111]/40 opacity-90 rotate-1" />
-              {!imgError ? (
-                <img
-                  src="https://avatars.githubusercontent.com/u/142567279?v=4"
-                  alt="Apoorv Mehrotra"
-                  onError={() => setImgError(true)}
-                  className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded border border-[#111111]/20"
-                />
-              ) : (
-                <div className="w-20 h-20 sm:w-24 sm:h-24 bg-[#f7f1e6] rounded border border-[#111111]/20 flex items-center justify-center font-extrabold text-2xl text-[#111111]">
-                  AM
+        {/* LEFT CARD — About PICO Story, Quote & Stamps */}
+        <article
+          className="lg:col-span-7 bg-white rounded-2xl border-[2.5px] border-ink p-5 sm:p-7 flex flex-col justify-between gap-4"
+          style={{ boxShadow: '6px 6px 0px #111111' }}
+        >
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[10.5px] font-bold tracking-[2px] uppercase text-[#777] mb-1">
+                  <span>✦</span>
+                  <span>BEHIND THE BOOTH</span>
                 </div>
-              )}
-              <div className="text-center font-caveat text-xs font-bold text-[#444] mt-1.5 leading-none">
-                hi, i’m apoorv!
+
+                <h1 className="text-[1.95rem] sm:text-[2.45rem] font-extrabold tracking-tight text-[#111111] leading-[1.08] m-0">
+                  About{' '}
+                  <span className="relative inline-block pb-1">
+                    PICO
+                    <svg
+                      viewBox="0 0 120 12"
+                      fill="none"
+                      className="absolute left-0 -bottom-0.5 w-full h-[9px] pointer-events-none"
+                      preserveAspectRatio="none"
+                    >
+                      <path
+                        d="M2 7.5 C 34 2.5, 86 2.5, 118 6.8"
+                        stroke="#F59E0B"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </span>
+                </h1>
               </div>
+
+              <PICOStamps />
             </div>
 
-            {/* Bio + Portfolio & Links */}
-            <div className="flex-1 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <h3 className="text-lg sm:text-xl font-extrabold text-[#111111]">
-                  Apoorv Mehrotra
-                </h3>
-                <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-white border border-[#111111]/25 text-[#555]">
+            <p className="mt-3 text-[14.5px] sm:text-[15px] leading-[1.65] text-[#2b2b2b] m-0">
+              PICO captures the thrill of stepping behind a neighborhood photobooth curtain — four quick shots,
+              flattering film moods, playful stickers, and printable 4-cut keepsakes right inside your browser with zero sign-up.
+            </p>
+          </div>
+
+          <div className="bg-[#faf8f3] border border-black/10 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4">
+            <blockquote className="text-[13.5px] sm:text-[14px] italic leading-[1.6] text-[#3a3a3a] m-0">
+              “Some moments aren’t meant to get buried inside a camera roll of ten thousand photos. I wanted a cozy little corner on the internet that feels like stepping into a comic café booth with your favorite people.”
+            </blockquote>
+            <div className="mt-2 text-xs font-bold text-[#666]">
+              — Apoorv Mehrotra, Creator of PICO
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10 text-xs sm:text-[13px] text-[#444]">
+            <span>✦ Crafted with love &amp; caffeine in Lucknow, India</span>
+            <span className="font-semibold text-[#111]">100% Free &amp; Private</span>
+          </div>
+        </article>
+
+        {/* RIGHT COLUMN — Developer Card + Ready-to-Snap CTA */}
+        <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-5 justify-between">
+          {/* Cute Developer & Portfolio Showcase Card */}
+          <section
+            className="flex-1 bg-[#faf8f3] border-[2.5px] border-ink rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+            style={{ boxShadow: '6px 6px 0px #111111' }}
+          >
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+              {/* Mini Polaroid Avatar Frame */}
+              <div
+                className="relative shrink-0 bg-white p-1.5 pb-3.5 border-2 border-[#111111] rounded-lg -rotate-2 hover:rotate-0 transition-transform duration-300"
+                style={{ boxShadow: '3px 3px 0px #111111' }}
+              >
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-3 bg-[#f7f1e6] border border-[#111111]/40 opacity-90 rotate-1" />
+                {!imgError ? (
+                  <img
+                    src="https://avatars.githubusercontent.com/u/142567279?v=4"
+                    alt="Apoorv Mehrotra"
+                    onError={() => setImgError(true)}
+                    className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded border border-[#111111]/20"
+                  />
+                ) : (
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 bg-[#f7f1e6] rounded border border-[#111111]/20 flex items-center justify-center font-extrabold text-xl text-[#111111]">
+                    AM
+                  </div>
+                )}
+                <div className="text-center font-caveat text-[11px] font-bold text-[#444] mt-1 leading-none">
+                  hi, i’m apoorv!
+                </div>
+              </div>
+
+              <div className="flex-1 text-center sm:text-left">
+                <span className="inline-block text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full bg-white border border-[#111111]/25 text-[#555] mb-1">
                   @programmerbeast2004
                 </span>
-              </div>
-
-              <p className="mt-1.5 text-[14px] text-[#555555] leading-relaxed">
-                Full-stack & creative frontend developer building whimsical, human-centered web experiences.
-                Check out my other projects, experiments, and resume on my portfolio!
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                <a
-                  href="https://www.its-apoorv.me/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="pico-btn"
-                  title="Visit Apoorv's Portfolio"
-                >
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="2" y1="12" x2="22" y2="12" />
-                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                  </svg>
-                  <span>PORTFOLIO · ITS-APOORV.ME</span>
-                </a>
-
-                <a
-                  href="https://github.com/programmerbeast2004"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="pico-btn is-active"
-                  title="GitHub Profile"
-                >
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                    <path d="M12 .5C5.73.5.75 5.48.75 11.75c0 4.9 3.18 9.06 7.6 10.53.56.1.77-.24.77-.54v-1.9c-3.09.67-3.74-1.49-3.74-1.49-.5-1.28-1.22-1.62-1.22-1.62-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.57 1.19 3.2.91.1-.71.38-1.2.7-1.47-2.47-.28-5.07-1.23-5.07-5.5 0-1.22.43-2.21 1.13-2.99-.11-.28-.49-1.41.11-2.93 0 0 .92-.29 3.02 1.14.88-.24 1.82-.36 2.76-.36s1.88.12 2.76.36c2.1-1.43 3.02-1.14 3.02-1.14.6 1.52.22 2.65.11 2.93.7.78 1.13 1.77 1.13 2.99 0 4.28-2.61 5.22-5.09 5.49.39.33.73.98.73 1.98v2.94c0 .3.2.65.78.54 4.41-1.47 7.59-5.63 7.59-10.53C23.25 5.48 18.27.5 12 .5z" />
-                  </svg>
-                  <span>GITHUB</span>
-                </a>
+                <h2 className="text-lg sm:text-xl font-extrabold text-[#111111] m-0">
+                  Apoorv Mehrotra
+                </h2>
+                <p className="mt-1.5 text-[13px] text-[#444] leading-relaxed m-0">
+                  Developer &amp; creative builder crafting tactile, human-centered web experiences with snappy micro-interactions and a bit of soul.
+                </p>
               </div>
             </div>
-          </div>
 
-          {/* Bottom Cute Sign-off + Jump Back to Booth */}
-          <div className="mt-9 pt-6 border-t border-black/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 text-sm text-[#666]">
-              <Bunny size={30} />
-              <span className="font-caveat text-lg text-[#444]">
-                ready to take your 4-cut strip?
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href="https://www.its-apoorv.me/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pico-btn pico-btn-sm flex-1"
+                title="Visit Apoorv's Portfolio"
+              >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+                <span>PORTFOLIO</span>
+              </a>
+
+              <a
+                href="https://github.com/programmerbeast2004"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pico-btn pico-btn-sm is-active flex-1"
+                title="GitHub Profile"
+              >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                  <path d="M12 .5C5.73.5.75 5.48.75 11.75c0 4.9 3.18 9.06 7.6 10.53.56.1.77-.24.77-.54v-1.9c-3.09.67-3.74-1.49-3.74-1.49-.5-1.28-1.22-1.62-1.22-1.62-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.57 1.19 3.2.91.1-.71.38-1.2.7-1.47-2.47-.28-5.07-1.23-5.07-5.5 0-1.22.43-2.21 1.13-2.99-.11-.28-.49-1.41.11-2.93 0 0 .92-.29 3.02 1.14.88-.24 1.82-.36 2.76-.36s1.88.12 2.76.36c2.1-1.43 3.02-1.14 3.02-1.14.6 1.52.22 2.65.11 2.93.7.78 1.13 1.77 1.13 2.99 0 4.28-2.61 5.22-5.09 5.49.39.33.73.98.73 1.98v2.94c0 .3.2.65.78.54 4.41-1.47 7.59-5.63 7.59-10.53C23.25 5.48 18.27.5 12 .5z" />
+                </svg>
+                <span>GITHUB</span>
+              </a>
+            </div>
+          </section>
+
+          {/* Compact Sign-off + Jump Back to Booth */}
+          <section
+            className="bg-white border-[2.5px] border-ink rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap"
+            style={{ boxShadow: '6px 6px 0px #111111' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <Bunny size={32} />
+              <span className="font-caveat text-base sm:text-lg font-bold text-[#333]">
+                ready for your 4-cut strip?
               </span>
             </div>
 
             <button
+              type="button"
               onClick={() => navigate('booth')}
-              className="pico-btn"
+              className="pico-btn pico-btn-sm"
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                <circle cx="12" cy="13" r="4" />
-              </svg>
-              <span>ENTER THE BOOTH</span>
+              <span>ENTER BOOTH →</span>
             </button>
-          </div>
-        </section>
-      </article>
+          </section>
+        </div>
+      </div>
     </main>
   )
 }

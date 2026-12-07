@@ -1,6 +1,17 @@
+import { useEffect, useState } from 'react'
 import Bunny from './Bunny.jsx'
 
-export default function Header({ page, navigate }) {
+export default function Header({ page, navigate, onOpenHowItWorks, showHowItWorks }) {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const isHero = page === 'entry'
   const tabs = [
     {
       id: 'entry',
@@ -52,8 +63,11 @@ export default function Header({ page, navigate }) {
 
   return (
     <header
-      className="pico-header sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b-[3.5px] border-ink"
-      style={{ boxShadow: '0 4px 0 #111111' }}
+      className={`pico-header sticky top-0 z-50 ${
+        isHero
+          ? `pico-header-hero ${scrolled ? 'is-scrolled' : ''}`
+          : 'pico-header-studio'
+      }`}
     >
       {/* Full-width container: Logo pinned left, nav + utility icons right (stacks cleanly on mobile/tablet) */}
       <div className="pico-header-inner">
@@ -68,7 +82,7 @@ export default function Header({ page, navigate }) {
             <Bunny size={40} wiggle />
           </div>
           <div className="text-left">
-            <div className="font-bangers text-2xl sm:text-3xl leading-none tracking-[7px] sm:tracking-[8px] text-ink">
+            <div className="pico-brand-title font-bangers text-2xl sm:text-3xl leading-none tracking-[7px] sm:tracking-[8px] text-ink">
               PICO
             </div>
             <div className="pico-brand-sub font-caveat text-xs text-ink3 tracking-widest mt-0.5">
@@ -96,6 +110,22 @@ export default function Header({ page, navigate }) {
                 </button>
               )
             })}
+
+            {isHero && (
+              <button
+                type="button"
+                onClick={onOpenHowItWorks}
+                aria-expanded={showHowItWorks}
+                className={`pico-nav-btn ${showHowItWorks ? 'is-active' : ''}`}
+              >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>HOW IT WORKS</span>
+              </button>
+            )}
           </nav>
 
           <div className="pico-header-divider hidden sm:block w-[1.5px] h-6 bg-ink/20 mx-0.5" />

@@ -149,7 +149,7 @@ export default function PrintModal({
     setProgress(0)
 
     let start = null
-    const duration = 2800 // 2.8s smooth feed matching reference video
+    const duration = 1850 // Crisp 1.85s thermal feed animation
     let lastBuzz = 0
     let rafId = null
 
@@ -210,7 +210,7 @@ export default function PrintModal({
         <span className="absolute top-3.5 right-14 text-amber-300 text-[10px] pointer-events-none select-none">✧</span>
 
         {/* ── 1. Top Bar / Modal Title ── */}
-        <div className="w-full flex items-center justify-between pt-3 pb-2 px-4 border-b-2 border-ink/15 z-20">
+        <div className="w-full flex items-center justify-between pt-3 pb-2 px-4 border-b-2 border-ink/15 z-20 shrink-0">
           <div className="flex items-center gap-1.5">
             <span className="text-pink-400 text-sm">♡</span>
             <div className="font-bangers text-base tracking-[2.5px] text-ink leading-tight">
@@ -231,7 +231,7 @@ export default function PrintModal({
         </div>
 
         {/* ── 2. Metallic Photobooth Printer Slot Bar ── */}
-        <div className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center z-20 bg-white/60 backdrop-blur-[2px]">
+        <div className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center z-20 bg-white/60 backdrop-blur-[2px] shrink-0">
           {/* Status Indicator */}
           <div className="w-full flex items-center justify-between px-2 pb-1 text-[11px] font-bangers tracking-wider">
             <span className="flex items-center gap-1.5 text-ink">
@@ -327,9 +327,9 @@ export default function PrintModal({
           </div>
         </div>
 
-        {/* ── 4. Bottom Action Bar ── */}
-        <div className="w-full bg-white/95 border-t-2 border-ink p-3 flex flex-col items-center gap-2 z-20">
-          {/* While Printing: Smooth Progress Bar */}
+        {/* ── 4. Bottom Action Bar (Always pinned & accessible) ── */}
+        <div className="w-full bg-white/95 border-t-2 border-ink p-3 flex flex-col items-center gap-2 z-20 shrink-0">
+          {/* While Printing: Smooth Progress Bar + Quick Skip */}
           {isPrinting && (
             <div className="w-full flex flex-col items-center gap-1.5 py-1">
               <div className="w-full bg-zinc-200 h-2.5 rounded-full overflow-hidden border border-zinc-400">
@@ -338,8 +338,21 @@ export default function PrintModal({
                   style={{ width: `${Math.round(progress * 100)}%` }}
                 />
               </div>
-              <div className="font-caveat text-xs text-ink3 font-semibold">
-                printing your strip... {Math.round(progress * 100)}% ♡
+              <div className="w-full flex items-center justify-between text-xs">
+                <span className="font-caveat text-ink3 font-semibold">
+                  printing your strip... {Math.round(progress * 100)}% ♡
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgress(1)
+                    setIsPrinting(false)
+                    setIsDone(true)
+                  }}
+                  className="font-sans text-[10.5px] font-extrabold uppercase tracking-wider underline text-ink cursor-pointer bg-transparent border-none p-0"
+                >
+                  Skip →
+                </button>
               </div>
             </div>
           )}

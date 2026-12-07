@@ -2,8 +2,137 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { useCamera } from '../hooks/useCamera.js'
 import { usePhotos } from '../hooks/usePhotos.js'
 import { FILTERS, DELAYS, SPEECH_MSGS } from '../utils/constants.js'
-import { PillBtn, SectionHead, ComicCard, SliderRow } from './UI.jsx'
+import { PillBtn, ComicCard, SliderRow } from './UI.jsx'
 import Bunny from './Bunny.jsx'
+
+const SATURATION_PRESETS = [
+  { id: 'soft',   label: 'Soft',   val: 75 },
+  { id: 'normal', label: 'Std',    val: 100 },
+  { id: 'vivid',  label: 'Vivid',  val: 132 },
+  { id: 'pop',    label: 'Pop',    val: 160 },
+]
+
+const SHARPNESS_PRESETS = [
+  { id: 'off',   label: 'Off',   amount: 0,    svgId: null },
+  { id: 'crisp', label: 'Crisp', amount: 0.35, svgId: 'pico-sharpen-crisp' },
+  { id: 'hd',    label: 'HD',    amount: 0.72, svgId: 'pico-sharpen-hd' },
+]
+
+/* Fast 3x3 unsharp-mask sharpen pass applied to captured high-res PNG canvas */
+function applyCanvasSharpen(ctx, w, h, amount) {
+  if (!amount || amount <= 0) return
+  const imgData = ctx.getImageData(0, 0, w, h)
+  const src = imgData.data
+  const out = new Uint8ClampedArray(src)
+  const kCenter = 1 + 4 * amount
+  const kSide = -amount
+
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w
+    for (let x = 1; x < w - 1; x++) {
+      const i = (row + x) * 4
+      const up = ((row - w) + x) * 4
+      const dn = ((row + w) + x) * 4
+      const lt = i - 4
+      const rt = i + 4
+
+      out[i]     = src[i] * kCenter     + (src[up] + src[dn] + src[lt] + src[rt]) * kSide
+      out[i + 1] = src[i + 1] * kCenter + (src[up + 1] + src[dn + 1] + src[lt + 1] + src[rt + 1]) * kSide
+      out[i + 2] = src[i + 2] * kCenter + (src[up + 2] + src[dn + 2] + src[lt + 2] + src[rt + 2]) * kSide
+    }
+  }
+  imgData.data.set(out)
+  ctx.putImageData(imgData, 0, 0)
+}
+
+/* Reusable lightweight photographic grain tile for 90s film & Polaroid captures */
+function drawFilmGrain(ctx, w, h, alpha = 0.08) {
+  const tile = document.createElement('canvas')
+  tile.width = 140
+  tile.height = 140
+  const tctx = tile.getContext('2d')
+  const img = tctx.createImageData(140, 140)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.floor(96 + Math.random() * 128)
+    d[i] = v
+    d[i + 1] = v
+    d[i + 2] = v
+    d[i + 3] = 255
+  }
+  tctx.putImageData(img, 0, 0)
+  const pat = ctx.createPattern(tile, 'repeat')
+  if (!pat) return
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = pat
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
+/* Bake authentic analog optical layers (90s curtain vignette, slow-shutter haze, Polaroid curve) */
+function applyAnalogOverlay(ctx, v, sx, sy, sw, sh, outW, outH, filterId) {
+  if (filterId === 'pf-haze') {
+    // 90s Wong Kar-wai slow-shutter double-exposure smear + warm amber sunset glow
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    ctx.globalAlpha = 0.42
+    if ('filter' in ctx) ctx.filter = 'blur(5px) sepia(0.55) saturate(2.1) brightness(1.08)'
+    ctx.drawImage(v, sx, sy, sw, sh, -outW * 0.022, outH * 0.006, outW * 1.03, outH * 1.01)
+    ctx.globalAlpha = 0.24
+    ctx.drawImage(v, sx, sy, sw, sh, outW * 0.014, -outH * 0.005, outW * 1.01, outH * 1.01)
+    ctx.restore()
+
+    // Warm sunset streak light leak on left
+    const leak = ctx.createLinearGradient(0, 0, outW * 0.65, outH * 0.4)
+    leak.addColorStop(0, 'rgba(255, 118, 36, 0.26)')
+    leak.addColorStop(0.55, 'rgba(255, 165, 92, 0.08)')
+    leak.addColorStop(1, 'rgba(255, 165, 92, 0)')
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    ctx.fillStyle = leak
+    ctx.fillRect(0, 0, outW, outH)
+    ctx.restore()
+
+    drawFilmGrain(ctx, outW, outH, 0.09)
+  } else if (filterId === 'pf-90s') {
+    // Soft vintage 90s photobooth vignette + silver-gelatin film grain
+    const vig = ctx.createRadialGradient(
+      outW * 0.5, outH * 0.48, outW * 0.3,
+      outW * 0.5, outH * 0.5, outW * 0.72
+    )
+    vig.addColorStop(0, 'rgba(32, 24, 18, 0)')
+    vig.addColorStop(0.75, 'rgba(28, 22, 16, 0.14)')
+    vig.addColorStop(1, 'rgba(16, 12, 8, 0.42)')
+    ctx.save()
+    ctx.fillStyle = vig
+    ctx.fillRect(0, 0, outW, outH)
+    ctx.restore()
+
+    drawFilmGrain(ctx, outW, outH, 0.11)
+  } else if (filterId === 'pf-polaroid') {
+    // Instant film lifted milky highlights + subtle cool-warm vignette
+    ctx.save()
+    ctx.globalCompositeOperation = 'screen'
+    ctx.fillStyle = 'rgba(246, 236, 212, 0.1)'
+    ctx.fillRect(0, 0, outW, outH)
+    ctx.restore()
+
+    const vig = ctx.createRadialGradient(
+      outW * 0.5, outH * 0.5, outW * 0.34,
+      outW * 0.5, outH * 0.5, outW * 0.72
+    )
+    vig.addColorStop(0, 'rgba(18, 42, 48, 0)')
+    vig.addColorStop(1, 'rgba(22, 34, 38, 0.24)')
+    ctx.save()
+    ctx.fillStyle = vig
+    ctx.fillRect(0, 0, outW, outH)
+    ctx.restore()
+
+    drawFilmGrain(ctx, outW, outH, 0.06)
+  }
+}
 
 /* ── Countdown speech bubble ── */
 function CountdownOverlay({ count, msg }) {
@@ -46,7 +175,7 @@ function UploadZone({ onUpload, disabled }) {
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
       aria-label="Upload your own photos — drag or click"
-      className={`upload-zone w-full text-center py-3 px-4 ${drag ? 'drag-over' : ''} ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
+      className={`upload-zone w-full text-center py-2 px-4 ${drag ? 'drag-over' : ''} ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
       onClick={() => !disabled && fileRef.current?.click()}
       onKeyDown={(e) => {
         if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
@@ -84,6 +213,7 @@ export default function BoothPage({ navigate, bw }) {
     switchCamera,
   } = useCamera()
   const canvasRef = useRef(null)
+  const ghostVideoRef = useRef(null)
   const [photos, setPhotos] = usePhotos()
 
   const [filter, setFilter]       = useState(FILTERS[0])
@@ -92,18 +222,44 @@ export default function BoothPage({ navigate, bw }) {
   const [countdown, setCountdown] = useState(null)
   const [speech, setSpeech]       = useState('')
   const [flash, setFlash]         = useState(false)
-  const [seqDots, setSeqDots]     = useState(-1)
+  const [seqDots, setSeqDots]       = useState(-1)
   const [brightness, setBrightness] = useState(100)
-  const [contrast, setContrast]   = useState(100)
-  const [liked, setLiked]         = useState(false)
+  const [contrast, setContrast]     = useState(100)
+  const [saturation, setSaturation] = useState(100)
+  const [sharpness, setSharpness]   = useState(SHARPNESS_PRESETS[0])
+  const [liked, setLiked]           = useState(false)
 
   const globalFilter = bw ? 'grayscale(1) contrast(1.15)' : 'none'
-  const filterParts = []
-  if (filter?.css && filter.css !== 'none') filterParts.push(filter.css)
-  if (brightness !== 100) filterParts.push(`brightness(${brightness}%)`)
-  if (contrast !== 100) filterParts.push(`contrast(${contrast}%)`)
-  if (bw) filterParts.push('grayscale(1)')
-  const videoFilter = filterParts.length > 0 ? filterParts.join(' ') : 'none'
+  const colorFilterParts = []
+  if (filter?.css && filter.css !== 'none') colorFilterParts.push(filter.css)
+  if (brightness !== 100) colorFilterParts.push(`brightness(${brightness}%)`)
+  if (contrast !== 100) colorFilterParts.push(`contrast(${contrast}%)`)
+  if (saturation !== 100) colorFilterParts.push(`saturate(${saturation}%)`)
+  if (bw) colorFilterParts.push('grayscale(1)')
+  const canvasFilter = colorFilterParts.length > 0 ? colorFilterParts.join(' ') : 'none'
+  const liveParts = sharpness.svgId ? [...colorFilterParts, `url(#${sharpness.svgId})`] : colorFilterParts
+  const videoFilter = liveParts.length > 0 ? liveParts.join(' ') : 'none'
+
+  const resetAdjustments = () => {
+    setBrightness(100)
+    setContrast(100)
+    setSaturation(100)
+    setSharpness(SHARPNESS_PRESETS[0])
+  }
+  const hasAdjusted = brightness !== 100 || contrast !== 100 || saturation !== 100 || sharpness.amount > 0
+
+  // Sync secondary double-exposure stream cleanly when 90s Haze is active
+  useEffect(() => {
+    const gv = ghostVideoRef.current
+    const mv = videoRef.current
+    if (!gv || !mv) return
+    if (filter?.id === 'pf-haze' && mv.srcObject && !error) {
+      if (gv.srcObject !== mv.srcObject) {
+        gv.srcObject = mv.srcObject
+      }
+      gv.play?.().catch(() => {})
+    }
+  }, [filter?.id, ready, error, facingMode, videoRef])
 
   const doCountdown = useCallback((secs) => new Promise(res => {
     if (secs === 0) { res(); return }
@@ -143,9 +299,9 @@ export default function BoothPage({ navigate, bw }) {
       sy = (vh - sHeight) / 2
     }
 
-    // Preserve full native crop resolution (clamped 1440x1080 .. 2400x1800) in lossless PNG
+    // Preserve full native crop resolution (up to 3200x2400 lossless PNG)
     const rawW = Math.round(sWidth)
-    const outW = Math.min(2400, Math.max(1440, rawW))
+    const outW = Math.min(3200, Math.max(1440, rawW))
     const outH = Math.round(outW * 0.75)
 
     c.width  = outW
@@ -154,13 +310,19 @@ export default function BoothPage({ navigate, bw }) {
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     if ('filter' in ctx) {
-      ctx.filter = videoFilter
+      ctx.filter = canvasFilter
     }
 
     // Draw the centered 4:3 crop from camera video
     ctx.drawImage(v, sx, sy, sWidth, sHeight, 0, 0, outW, outH)
+    if (sharpness.amount > 0) {
+      if ('filter' in ctx) ctx.filter = 'none'
+      applyCanvasSharpen(ctx, outW, outH, sharpness.amount)
+    }
+    if ('filter' in ctx) ctx.filter = 'none'
+    applyAnalogOverlay(ctx, v, sx, sy, sWidth, sHeight, outW, outH, filter?.id)
     return c.toDataURL('image/png')
-  }, [videoRef, videoFilter])
+  }, [videoRef, canvasFilter, sharpness.amount, filter?.id])
 
   const triggerFlash = () => {
     setFlash(true)
@@ -214,7 +376,7 @@ export default function BoothPage({ navigate, bw }) {
       reader.onload = e => {
         const img = new Image()
         img.onload = () => {
-          // Center-crop any uploaded image to exactly 4:3 up to 2400x1800 in lossless PNG
+          // Center-crop any uploaded image to exactly 4:3 up to 3200x2400 in lossless PNG
           const targetAspect = 4 / 3
           const imgAspect = img.width / img.height
           let sx = 0, sy = 0, sw = img.width, sh = img.height
@@ -225,7 +387,7 @@ export default function BoothPage({ navigate, bw }) {
             sh = img.width / targetAspect
             sy = (img.height - sh) / 2
           }
-          const outW = Math.min(2400, Math.max(1440, Math.round(sw)))
+          const outW = Math.min(3200, Math.max(1440, Math.round(sw)))
           const outH = Math.round(outW * 0.75)
           const c = document.createElement('canvas')
           c.width = outW
@@ -244,28 +406,48 @@ export default function BoothPage({ navigate, bw }) {
   }
 
   return (
-    <main className="max-w-[1100px] mx-auto px-3 sm:px-4 py-4 sm:py-6" style={{ filter: globalFilter }}>
+    <main className="max-w-[1340px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5" style={{ filter: globalFilter }}>
+      {/* SVG Live Sharpness Convolution Filters */}
+      <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+        <defs>
+          <filter id="pico-sharpen-crisp">
+            <feConvolveMatrix
+              order="3"
+              preserveAlpha="true"
+              kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"
+            />
+          </filter>
+          <filter id="pico-sharpen-hd">
+            <feConvolveMatrix
+              order="3"
+              preserveAlpha="true"
+              kernelMatrix="0 -0.72 0 -0.72 3.88 -0.72 0 -0.72 0"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       <div className="booth-layout">
 
         {/* ── Camera column ── */}
-        <div className="booth-camera-col">
+        <div className="booth-camera-col mx-auto">
 
-          {/* Proper Instagram / Polaroid Live Camera Photo Frame */}
+          {/* Concentric Comic-Polaroid Live Camera Photo Frame (Centered & Balanced) */}
           <div
-            className="w-full bg-white border-[3.5px] border-ink transition-all duration-200"
+            className="w-full mx-auto bg-white border-[3px] border-ink transition-all duration-200 p-2.5 sm:p-3"
             style={{
-              maxWidth: 540,
-              borderRadius: 24,
-              boxShadow: '7px 7px 0 #111',
-              padding: '14px 14px 12px 14px',
+              borderRadius: 22,
+              outline: '1.5px solid rgba(17,17,17,0.1)',
+              outlineOffset: '-6px',
+              boxShadow: '6px 6px 0 #111',
               boxSizing: 'border-box',
             }}
           >
-            {/* Live Camera Viewport (True 4:3 Photobooth Ratio — What You See Is What You Get) */}
+            {/* Live Camera Viewport (True 4:3 Photobooth Ratio — Concentric Corners) */}
             <div
               className="relative w-full overflow-hidden bg-[#111] border-[2.5px] border-ink"
               style={{
-                borderRadius: 16,
+                borderRadius: 12,
                 aspectRatio: '4/3',
               }}
             >
@@ -282,6 +464,63 @@ export default function BoothPage({ navigate, bw }) {
                     display: 'block',
                     filter: videoFilter,
                   }}
+                />
+              )}
+
+              {/* Live 90s Haze Slow-Shutter Double Exposure Ghost Layer */}
+              {!error && filter?.id === 'pf-haze' && (
+                <>
+                  <video
+                    ref={ghostVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transform: 'translate(-14px, 3px) scale(1.03)',
+                      opacity: 0.44,
+                      mixBlendMode: 'screen',
+                      filter: 'blur(3.5px) sepia(0.55) saturate(2.1) brightness(1.08)',
+                    }}
+                  />
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'linear-gradient(105deg, rgba(255,118,36,0.26) 0%, rgba(255,165,92,0.07) 52%, transparent 82%)',
+                      mixBlendMode: 'screen',
+                    }}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
+
+              {/* Live 90s Booth Vintage Vignette + Border Grain Texture */}
+              {!error && filter?.id === 'pf-90s' && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at 50% 48%, rgba(32,24,18,0) 46%, rgba(28,22,16,0.16) 78%, rgba(14,10,6,0.44) 100%)',
+                    boxShadow: 'inset 0 0 18px rgba(17,12,8,0.45)',
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+
+              {/* Live Polaroid Instant-Film Lifted Matte Highlights + Corner Falloff */}
+              {!error && filter?.id === 'pf-polaroid' && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at 50% 50%, rgba(246,236,212,0.08) 45%, rgba(22,34,38,0.24) 100%)',
+                  }}
+                  aria-hidden="true"
                 />
               )}
 
@@ -339,10 +578,10 @@ export default function BoothPage({ navigate, bw }) {
               {/* Camera error */}
               {error && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#111]">
-                  <div className="animate-float"><Bunny size={80} /></div>
-                  <div className="font-caveat text-center text-[#aaa] px-6 text-lg">
+                  <div className="animate-float"><Bunny size={96} /></div>
+                  <div className="font-caveat text-center text-[#ccc] px-6 text-xl">
                     Camera access needed!<br />
-                    <span className="text-sm text-[#777]">Allow it in browser settings ♡</span>
+                    <span className="text-base text-[#888]">Allow it in browser settings ♡</span>
                   </div>
                 </div>
               )}
@@ -386,10 +625,10 @@ export default function BoothPage({ navigate, bw }) {
               <canvas ref={canvasRef} style={{ display: 'none' }} />
             </div>
 
-            {/* Frame Bottom Social Bar (Matches reference image) */}
-            <div className="pt-3 pb-1 px-1 flex items-center justify-between select-none">
+            {/* Frame Bottom Social Bar — Balanced Left / True Centered Dots / Right */}
+            <div className="pt-2.5 pb-0.5 px-1.5 grid grid-cols-3 items-center select-none">
               {/* Left: Like / Comment / Send icons */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 justify-self-start">
                 <button
                   type="button"
                   onClick={() => setLiked(v => !v)}
@@ -456,8 +695,8 @@ export default function BoothPage({ navigate, bw }) {
                 </button>
               </div>
 
-              {/* Center: 4-shot Carousel Dots */}
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-paper2/70 border border-ink/20">
+              {/* Center: True Centered 4-shot Carousel Dots */}
+              <div className="justify-self-center flex items-center gap-1.5 px-3 py-1 rounded-full bg-paper2/80 border border-ink/20">
                 {[0, 1, 2, 3].map(i => {
                   const isFilled = i < photos.length || (seqDots >= 0 && i <= seqDots)
                   const isCurrent = i === photos.length
@@ -479,7 +718,7 @@ export default function BoothPage({ navigate, bw }) {
               </div>
 
               {/* Right: Bookmark / Save icon */}
-              <div className="flex items-center">
+              <div className="flex items-center justify-self-end">
                 <svg
                   viewBox="0 0 24 24"
                   width="21"
@@ -497,7 +736,7 @@ export default function BoothPage({ navigate, bw }) {
           </div>
 
           {/* Shoot buttons */}
-          <div className="booth-shoot-row flex gap-3 w-full" style={{ maxWidth: 540 }}>
+          <div className="booth-shoot-row flex gap-2.5 w-full">
             <ShootBtn
               label="📸 SNAP ONE"
               disabled={shooting || switching || !ready || photos.length >= 4}
@@ -505,123 +744,192 @@ export default function BoothPage({ navigate, bw }) {
               secondary={false}
             />
             <ShootBtn
-              label={photos.length === 0 ? "🎞 SNAP ALL 4" : `🎞 SNAP REMAINING (${4 - photos.length})`}
+              label={photos.length === 0 ? "🎞 SNAP ALL 4" : `🎞 SNAP ALL (${4 - photos.length})`}
               disabled={shooting || switching || !ready || photos.length >= 4}
               onClick={snapAll}
               secondary={true}
             />
           </div>
 
-          {/* Upload */}
-          <div className="w-full" style={{ maxWidth: 540 }}>
+          {/* Compact Upload + Instant Tip */}
+          <div className="w-full flex flex-col gap-1.5">
             <UploadZone onUpload={handleUpload} disabled={photos.length >= 4} />
-          </div>
-
-          {/* Instant Studio CTA right under camera on mobile & desktop once photos exist */}
-          {photos.length > 0 && (
-            <div className="w-full" style={{ maxWidth: 540 }}>
-              <button
-                type="button"
-                onClick={() => navigate('studio')}
-                className="pico-btn pico-btn-sm is-active w-full"
-              >
-                <span>🎞 OPEN STUDIO ({photos.length}/4 READY) →</span>
-              </button>
+            <div className="font-caveat text-[11.5px] text-ink3 text-center w-full leading-tight">
+              {delay === 0
+                ? '✦ Instant mode — shots snap immediately without countdown ♡'
+                : `✦ Countdown timer set to ${delay}s before each shot ♡`}
             </div>
-          )}
-
-          {/* Tip */}
-          <div className="font-caveat text-xs text-ink3 text-center" style={{ maxWidth: 540 }}>
-            {delay === 0
-              ? '✦ Instant mode active — shots snap immediately without countdown ♡'
-              : `✦ Countdown timer set to ${delay}s before each shot ♡`}
           </div>
         </div>
 
-        {/* ── Controls column ── */}
-        <div className="booth-controls-col">
+        {/* ── Compact Zero-Scroll Controls column ── */}
+        <div className="booth-controls-col mx-auto">
 
           {/* Filters */}
-          <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
-            <SectionHead>🎨 CAMERA FILTER</SectionHead>
+          <ComicCard style={{ padding: '0.68rem 0.78rem', borderRadius: 6, boxShadow: '4px 4px 0 #111' }}>
+            <div className="flex items-center justify-between pb-1 mb-2" style={{ borderBottom: '2px solid #111' }}>
+              <span className="font-bangers text-[13px] tracking-widest">🎨 CAMERA FILTER</span>
+              <span className="font-caveat text-xs font-bold text-ink3">{filter.label}</span>
+            </div>
             <div className="booth-filter-grid">
               {FILTERS.map(f => (
-                <PillBtn key={f.id} active={filter.id === f.id} onClick={() => setFilter(f)} className="w-full">
+                <PillBtn
+                  key={f.id}
+                  active={filter.id === f.id}
+                  onClick={() => setFilter(f)}
+                  className="w-full !min-h-[30px] !py-1 !px-1.5 !text-[10.5px] !tracking-[0.6px]"
+                >
                   {f.label}
                 </PillBtn>
               ))}
             </div>
           </ComicCard>
 
-          {/* Adjustments */}
-          <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
-            <SectionHead>✦ ADJUSTMENTS</SectionHead>
-            <SliderRow label="Brightness" value={brightness} min={50} max={160} onChange={setBrightness} emoji="☀️" />
-            <SliderRow label="Contrast"   value={contrast}   min={50} max={200} onChange={setContrast}   emoji="◑" />
-          </ComicCard>
+          {/* Adjustments: Compact Brightness/Contrast Sliders + Saturation & Sharpness Buttons */}
+          <ComicCard style={{ padding: '0.68rem 0.78rem', borderRadius: 6, boxShadow: '4px 4px 0 #111' }}>
+            <div className="flex items-center justify-between pb-1 mb-2" style={{ borderBottom: '2px solid #111' }}>
+              <span className="font-bangers text-[13px] tracking-widest">✦ ADJUSTMENTS</span>
+              {hasAdjusted && (
+                <button
+                  type="button"
+                  onClick={resetAdjustments}
+                  className="text-[10px] font-extrabold uppercase tracking-wider underline text-ink3 hover:text-ink cursor-pointer bg-transparent border-none p-0"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
 
-          {/* Timer */}
-          <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
-            <SectionHead>⏱ COUNTDOWN TIMER</SectionHead>
-            <div className="flex gap-2 flex-wrap">
-              {DELAYS.map(d => (
-                <PillBtn key={d} active={delay === d} onClick={() => setDelay(d)}>
-                  {d === 0 ? 'Instant' : `${d}s`}
-                </PillBtn>
-              ))}
+            <div className="grid grid-cols-2 gap-3 mb-2">
+              <div className="[&>div]:!mb-0">
+                <SliderRow label="Light" value={brightness} min={50} max={160} onChange={setBrightness} emoji="☀️" />
+              </div>
+              <div className="[&>div]:!mb-0">
+                <SliderRow label="Contrast" value={contrast} min={50} max={200} onChange={setContrast} emoji="◑" />
+              </div>
+            </div>
+
+            {/* Saturation Buttons */}
+            <div className="mb-2">
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-caveat text-xs font-bold text-ink3">🌈 Saturation</span>
+                <span className="text-[10.5px] font-extrabold text-ink">{saturation}%</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {SATURATION_PRESETS.map(s => (
+                  <PillBtn
+                    key={s.id}
+                    active={saturation === s.val}
+                    onClick={() => setSaturation(s.val)}
+                    className="w-full !min-h-[28px] !py-1 !px-1 !text-[10px] !tracking-[0.5px]"
+                  >
+                    {s.label}
+                  </PillBtn>
+                ))}
+              </div>
+            </div>
+
+            {/* Sharpness Buttons */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-caveat text-xs font-bold text-ink3">🔍 Sharpness</span>
+                <span className="text-[10.5px] font-extrabold text-ink">{sharpness.label}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SHARPNESS_PRESETS.map(sh => (
+                  <PillBtn
+                    key={sh.id}
+                    active={sharpness.id === sh.id}
+                    onClick={() => setSharpness(sh)}
+                    className="w-full !min-h-[28px] !py-1 !px-1 !text-[10px] !tracking-[0.5px]"
+                  >
+                    {sh.label}
+                  </PillBtn>
+                ))}
+              </div>
             </div>
           </ComicCard>
 
-          {/* Captured thumbnails */}
-          <ComicCard style={{ padding: '0.9rem', borderRadius: 4 }}>
-            <SectionHead>🖼 CAPTURED ({photos.length}/4)</SectionHead>
-            {photos.length === 0 ? (
-              <div className="font-caveat text-ink3 text-center py-4 text-sm">
-                No photos yet~<br />snap or upload ♡
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {photos.map((p, i) => (
-                  <div key={i} className="relative animate-pop">
-                    <img
-                      src={p.url} alt={`Photo ${i + 1}`}
-                      className="w-full border-[2.5px] border-ink block"
-                      style={{ aspectRatio: '4/3', objectFit: 'cover' }}
-                    />
-                    <span className="font-bangers absolute top-1 left-2 text-[0.65rem] text-black/30">{i + 1}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove photo ${i + 1}`}
-                      onClick={() => setPhotos(prev => prev.filter((_, idx) => idx !== i))}
-                      className="absolute top-1 right-1 w-6 h-6 sm:w-5 sm:h-5 bg-black text-white border border-black cursor-pointer text-[0.65rem] font-bold flex items-center justify-center hover:bg-red-600 transition-colors"
-                      style={{ borderRadius: '0px', boxShadow: '1.5px 1.5px 0 #000' }}
-                    >✕</button>
-                    <div className="font-caveat text-[0.68rem] text-center text-ink3 bg-paper2 py-px">{p.label}</div>
-                  </div>
+          {/* Compact Countdown Timer */}
+          <ComicCard style={{ padding: '0.6rem 0.78rem', borderRadius: 6, boxShadow: '4px 4px 0 #111' }}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-bangers text-[13px] tracking-widest">⏱ TIMER</span>
+              <div className="flex gap-1.5 flex-wrap">
+                {DELAYS.map(d => (
+                  <PillBtn
+                    key={d}
+                    active={delay === d}
+                    onClick={() => setDelay(d)}
+                    className="!min-h-[28px] !py-1 !px-2.5 !text-[10.5px]"
+                  >
+                    {d === 0 ? 'Instant' : `${d}s`}
+                  </PillBtn>
                 ))}
               </div>
-            )}
+            </div>
+          </ComicCard>
+
+          {/* Compact 4-Slot Film Strip Tray */}
+          <ComicCard style={{ padding: '0.68rem 0.78rem', borderRadius: 6, boxShadow: '4px 4px 0 #111' }}>
+            <div className="flex items-center justify-between pb-1 mb-2" style={{ borderBottom: '2px solid #111' }}>
+              <span className="font-bangers text-[13px] tracking-widest">🖼 FILM TRAY ({photos.length}/4)</span>
+              {photos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPhotos([])}
+                  className="text-[10px] font-extrabold uppercase tracking-wider text-red-600 hover:underline cursor-pointer bg-transparent border-none p-0"
+                >
+                  ✕ Clear all
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((slotIdx) => {
+                const p = photos[slotIdx]
+                if (!p) {
+                  return (
+                    <div
+                      key={slotIdx}
+                      className="border-2 border-dashed border-ink/25 bg-paper2/50 flex flex-col items-center justify-center text-ink3 select-none"
+                      style={{ aspectRatio: '4/3', borderRadius: 4 }}
+                    >
+                      <span className="font-bangers text-xs opacity-50">{slotIdx + 1}</span>
+                    </div>
+                  )
+                }
+                return (
+                  <div key={slotIdx} className="relative animate-pop">
+                    <img
+                      src={p.url}
+                      alt={`Photo ${slotIdx + 1}`}
+                      className="w-full border-[2px] border-ink block"
+                      style={{ aspectRatio: '4/3', objectFit: 'cover', borderRadius: 4 }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove photo ${slotIdx + 1}`}
+                      onClick={() => setPhotos(prev => prev.filter((_, idx) => idx !== slotIdx))}
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-black text-white border border-black cursor-pointer text-[9px] font-bold flex items-center justify-center hover:bg-red-600 transition-colors"
+                      style={{ borderRadius: '0px', boxShadow: '1.5px 1.5px 0 #000' }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+
             {photos.length > 0 && (
               <button
                 type="button"
-                onClick={() => setPhotos([])}
-                className="pico-btn pico-btn-sm w-full mt-3"
+                onClick={() => navigate('studio')}
+                className="pico-btn pico-btn-sm is-active w-full mt-2.5"
               >
-                ✕ Clear all photos
+                <span>🎞 OPEN STUDIO ({photos.length}/4 READY) →</span>
               </button>
             )}
           </ComicCard>
-
-          {/* Go to studio */}
-          {photos.length > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate('studio')}
-              className="pico-btn pico-btn-lg w-full"
-            >
-              <span>🎞 GO TO STUDIO</span>
-            </button>
-          )}
         </div>
       </div>
 

@@ -6,8 +6,30 @@ import StudioPage from './components/StudioPage.jsx'
 import DeveloperPage from './components/DeveloperPage.jsx'
 import { applyRouteSEO } from './utils/seo.js'
 
-// Decorative halftone + star background
-function Background() {
+// Decorative halftone + star background, or full-bleed cozy photo on entry
+function Background({ page, bw }) {
+  if (page === 'entry') {
+    return (
+      <div
+        className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
+        style={{ filter: bw ? 'grayscale(1) contrast(1.15)' : 'none' }}
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.01]"
+          style={{ backgroundImage: 'url(/hero-banner.jpg)' }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(17,17,17,0.08) 0%, rgba(17,17,17,0.18) 48%, rgba(17,17,17,0.42) 100%)',
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div
       className="fixed inset-0 -z-10"
@@ -54,15 +76,15 @@ function CornerStars() {
   )
 }
 
-// Page transition wrapper
+// Page transition wrapper (pure opacity fade so no transform breaks fixed/sticky descendants)
 function PageTransition({ children, animKey }) {
   return (
     <div
       key={animKey}
-      style={{ animation: 'pageIn 0.42s cubic-bezier(.25,.8,.25,1) both' }}
+      style={{ animation: 'pageIn 0.32s cubic-bezier(.25,.8,.25,1) both' }}
     >
       {children}
-      <style>{`@keyframes pageIn { from{ opacity:0; transform: translateY(20px); } to{ opacity:1; transform: translateY(0); } }`}</style>
+      <style>{`@keyframes pageIn { from{ opacity:0; } to{ opacity:1; } }`}</style>
     </div>
   )
 }
@@ -77,13 +99,33 @@ function getPageFromLocation() {
   return 'entry'
 }
 
+const HOW_IT_WORKS_SEEN_KEY = 'pico_how_it_works_seen_v1'
+
+function markHowItWorksSeen() {
+  try {
+    window.localStorage.setItem(HOW_IT_WORKS_SEEN_KEY, '1')
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts
+  }
+}
+
 export default function App() {
   const [page, setPage]   = useState(getPageFromLocation)
   const [animKey, setAnimKey] = useState(0)
   const [bw, setBw]       = useState(false)
+  const [showHowItWorks, setShowHowItWorks] = useState(false)
+
+  const closeHowItWorks = () => {
+    markHowItWorksSeen()
+    setShowHowItWorks(false)
+  }
 
   const navigate = (p) => {
     const target = VALID_PAGES.has(p) ? p : 'entry'
+    if (target !== 'entry') {
+      if (showHowItWorks) markHowItWorksSeen()
+      setShowHowItWorks(false)
+    }
     setAnimKey(k => k + 1)
     setPage(target)
     const nextUrl = target === 'entry' ? '/' : `/${target}`
@@ -99,8 +141,10 @@ export default function App() {
 
   useEffect(() => {
     const onRouteChange = () => {
+      const nextPage = getPageFromLocation()
+      if (nextPage !== 'entry') setShowHowItWorks(false)
       setAnimKey(k => k + 1)
-      setPage(getPageFromLocation())
+      setPage(nextPage)
     }
     window.addEventListener('popstate', onRouteChange)
     window.addEventListener('hashchange', onRouteChange)
@@ -123,14 +167,27 @@ export default function App() {
 
   return (
     <>
-      <Background />
-      <CornerStars />
+      <Background page={page} bw={bw} />
+      {page !== 'entry' && <CornerStars />}
 
       <div className="relative z-10 min-h-screen">
-        <Header page={page} navigate={navigate} bw={bw} setBw={setBw} />
+        <Header
+          page={page}
+          navigate={navigate}
+          onOpenHowItWorks={() => setShowHowItWorks(true)}
+          showHowItWorks={page === 'entry' && showHowItWorks}
+        />
 
         <PageTransition animKey={animKey}>
-          {page === 'entry'     && <EntryPage     navigate={navigate} bw={bw} />}
+          {page === 'entry' && (
+            <EntryPage
+              navigate={navigate}
+              bw={bw}
+              showSteps={showHowItWorks}
+              onOpenSteps={() => setShowHowItWorks(true)}
+              onCloseSteps={closeHowItWorks}
+            />
+          )}
           {page === 'booth'     && <BoothPage     navigate={navigate} bw={bw} />}
           {page === 'studio'    && <StudioPage    navigate={navigate} bw={bw} />}
           {page === 'developer' && <DeveloperPage navigate={navigate} />}

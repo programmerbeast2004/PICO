@@ -213,7 +213,7 @@ export default function PrintSheetModal({ isOpen, onClose, stripProps, refWidth 
               <span>{layoutInfo.cols}×{layoutInfo.rows} grid · {layoutInfo.efficiencyPct}% full</span>
             </div>
 
-            <div className="w-full flex items-center justify-center h-[200px] sm:h-[240px] md:h-full md:min-h-[300px]">
+            <div className="w-full flex items-center justify-center h-[180px] sm:h-[220px] md:h-full md:min-h-[210px]">
               {previewUrl ? (
                 <img
                   src={previewUrl}
@@ -233,41 +233,35 @@ export default function PrintSheetModal({ isOpen, onClose, stripProps, refWidth 
             </div>
           </div>
 
-          {/* RIGHT / BOTTOM: Scrollable Controls Column on desktop; flows naturally on mobile */}
-          <div className="w-full md:w-[320px] md:shrink-0 md:overflow-y-auto md:pr-0.5 flex flex-col gap-3.5 justify-between">
-            <div className="flex flex-col gap-3.5">
-              {/* Paper Size */}
-              <div className="bg-white border-[2.5px] border-ink rounded-lg p-3 sm:p-3.5" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
-                <div className="font-bangers text-sm tracking-widest mb-2 pb-1 border-b-2 border-ink">
-                  📄 PAPER SIZE
+          {/* RIGHT / BOTTOM: Compact Zero-Scroll Controls Column */}
+          <div className="w-full md:w-[335px] md:shrink-0 md:overflow-y-auto md:pr-0.5 flex flex-col gap-2.5 justify-between">
+            <div className="flex flex-col gap-2.5">
+              {/* Paper Size & Orientation Combined */}
+              <div className="bg-white border-[2.5px] border-ink rounded-lg p-2.5 sm:p-3" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
+                <div className="font-bangers text-xs sm:text-sm tracking-widest mb-1.5 pb-1 border-b-2 border-ink">
+                  📄 PAPER & ORIENTATION
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5 mb-2">
                   {Object.values(PAPER_PRESETS).map((p) => (
                     <button
                       type="button"
                       key={p.id}
                       onClick={() => setPaperId(p.id)}
-                      className={`pico-btn pico-btn-sm w-full !flex-col !gap-0.5 !py-1.5 leading-tight ${paperId === p.id ? 'is-active' : ''}`}
+                      className={`pico-btn pico-btn-sm w-full !min-h-[34px] !flex-col !gap-0 !py-1 leading-tight ${paperId === p.id ? 'is-active' : ''}`}
                     >
-                      <span>{p.label}</span>
-                      <span className="text-[9px] opacity-75 font-semibold">{p.sub}</span>
+                      <span className="text-[11px]">{p.label}</span>
+                      <span className="text-[8.5px] opacity-75 font-semibold">{p.sub}</span>
                     </button>
                   ))}
                 </div>
-              </div>
 
-              {/* Orientation */}
-              <div className="bg-white border-[2.5px] border-ink rounded-lg p-3.5" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
-                <div className="font-bangers text-sm tracking-widest mb-2.5 pb-1 border-b-2 border-ink">
-                  📐 ORIENTATION
-                </div>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => setOrientation('portrait')}
-                    className={`pico-btn pico-btn-sm flex-1 ${orientation === 'portrait' ? 'is-active' : ''}`}
+                    className={`pico-btn pico-btn-sm flex-1 !min-h-[30px] !py-1 ${orientation === 'portrait' ? 'is-active' : ''}`}
                   >
-                    <svg viewBox="0 0 16 20" width="11" height="14" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <svg viewBox="0 0 16 20" width="10" height="12" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <rect x="2" y="1.5" width="12" height="17" rx="1.5" />
                     </svg>
                     <span>Portrait</span>
@@ -275,9 +269,9 @@ export default function PrintSheetModal({ isOpen, onClose, stripProps, refWidth 
                   <button
                     type="button"
                     onClick={() => setOrientation('landscape')}
-                    className={`pico-btn pico-btn-sm flex-1 ${orientation === 'landscape' ? 'is-active' : ''}`}
+                    className={`pico-btn pico-btn-sm flex-1 !min-h-[30px] !py-1 ${orientation === 'landscape' ? 'is-active' : ''}`}
                   >
-                    <svg viewBox="0 0 20 16" width="14" height="11" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <svg viewBox="0 0 20 16" width="12" height="10" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <rect x="1.5" y="2" width="17" height="12" rx="1.5" />
                     </svg>
                     <span>Landscape</span>
@@ -285,81 +279,76 @@ export default function PrintSheetModal({ isOpen, onClose, stripProps, refWidth 
                 </div>
               </div>
 
-              {/* Number of Strips + Fill Page */}
-              <div className="bg-white border-[2.5px] border-ink rounded-lg p-3.5" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
-                <div className="font-bangers text-sm tracking-widest mb-2.5 pb-1 border-b-2 border-ink flex items-center justify-between">
-                  <span>🎞 STRIPS ON PAGE</span>
+              {/* Number of Strips + Fill Page + Cut Lines Combined */}
+              <div className="bg-white border-[2.5px] border-ink rounded-lg p-2.5 sm:p-3" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
+                <div className="font-bangers text-xs sm:text-sm tracking-widest mb-1.5 pb-1 border-b-2 border-ink flex items-center justify-between">
+                  <span>🎞 STRIPS & CUT GUIDES</span>
                   <span className="font-sans text-[11px] font-bold text-ink3">{copies} copies</span>
                 </div>
 
-                <div className="flex items-center gap-2 mb-2.5">
+                <div className="flex items-center gap-1.5 mb-2">
                   <button
                     type="button"
                     onClick={() => setCopies((c) => Math.max(1, c - 1))}
                     disabled={copies <= 1}
-                    className="pico-btn pico-btn-sm pico-btn-icon w-10"
+                    className="pico-btn pico-btn-sm pico-btn-icon w-9 !min-h-[30px] !py-1"
                     aria-label="Decrease strips"
                   >
                     −
                   </button>
-                  <div className="flex-1 text-center font-extrabold text-sm border-2 border-ink bg-paper py-1.5">
+                  <div className="flex-1 text-center font-extrabold text-xs sm:text-sm border-2 border-ink bg-paper py-1">
                     {copies} {copies === 1 ? 'Strip' : 'Strips'}
                   </div>
                   <button
                     type="button"
                     onClick={() => setCopies((c) => Math.min(12, c + 1))}
                     disabled={copies >= 12}
-                    className="pico-btn pico-btn-sm pico-btn-icon w-10"
+                    className="pico-btn pico-btn-sm pico-btn-icon w-9 !min-h-[30px] !py-1"
                     aria-label="Increase strips"
                   >
                     +
                   </button>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 mb-2.5">
+                <div className="flex flex-wrap gap-1 mb-2">
                   {[1, 2, 3, 4, 6, 8].map((n) => (
                     <button
                       type="button"
                       key={n}
                       onClick={() => setCopies(n)}
-                      className={`pico-btn pico-btn-sm flex-1 !min-w-[42px] !px-2 ${copies === n ? 'is-active' : ''}`}
+                      className={`pico-btn pico-btn-sm flex-1 !min-w-[36px] !min-h-[28px] !py-1 !px-1.5 !text-[10.5px] ${copies === n ? 'is-active' : ''}`}
                     >
                       {n}×
                     </button>
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleFillFullPage}
-                  className="pico-btn pico-btn-sm w-full"
-                >
-                  ✦ AUTO-FILL FULL PAGE
-                </button>
-              </div>
-
-              {/* Dashed Cutting Lines Toggle */}
-              <div className="bg-white border-[2.5px] border-ink rounded-lg p-3.5" style={{ boxShadow: '3.5px 3.5px 0 #111' }}>
-                <div className="font-bangers text-sm tracking-widest mb-2 pb-1 border-b-2 border-ink">
-                  ✂️ CUTTING GUIDES
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleFillFullPage}
+                    className="pico-btn pico-btn-sm w-full !min-h-[30px] !py-1 !px-1 !text-[9.5px] sm:!text-[10px]"
+                  >
+                    ✦ FILL PAGE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCutLines((v) => !v)}
+                    className={`pico-btn pico-btn-sm w-full !min-h-[30px] !py-1 !px-1 !text-[9.5px] sm:!text-[10px] ${showCutLines ? 'is-active' : ''}`}
+                  >
+                    {showCutLines ? '✂ CUT: ON' : 'CUT: OFF'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCutLines((v) => !v)}
-                  className={`pico-btn pico-btn-sm w-full ${showCutLines ? 'is-active' : ''}`}
-                >
-                  {showCutLines ? '✓ DASHED CUT LINES: ON' : 'DASHED CUT LINES: OFF'}
-                </button>
               </div>
             </div>
 
             {/* Desktop Print & Save Sheet Buttons */}
-            <div className="hidden md:flex flex-col gap-2.5 pt-1">
+            <div className="hidden md:flex flex-col gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={handlePrintSheet}
                 disabled={!stripCanvas || busyAction !== null}
-                className="pico-btn pico-btn-lg w-full"
+                className="pico-btn pico-btn-lg !min-h-[44px] !py-2.5 w-full"
               >
                 <span>{busyAction === 'print' ? '🖨️ PREPARING PRINT...' : '🖨️ PRINT FULL SHEET'}</span>
               </button>
@@ -369,7 +358,7 @@ export default function PrintSheetModal({ isOpen, onClose, stripProps, refWidth 
                   type="button"
                   onClick={handleSaveSheet}
                   disabled={!stripCanvas || busyAction !== null}
-                  className="pico-btn pico-btn-secondary flex-1"
+                  className="pico-btn pico-btn-sm pico-btn-secondary flex-1"
                 >
                   <span>{busyAction === 'save' ? '⬇ EXPORTING...' : '⬇ SAVE SHEET PNG'}</span>
                 </button>
