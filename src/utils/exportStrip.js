@@ -209,11 +209,11 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
     topText = 'PHOTO BOOTH',
     botText = 'PICO ♡',
     dateText = '',
-    showDate = true,
     bgColor = '#ffffff',
     frame = 'fr-classic',
     headerBg = '#111111',
     headerColor = '#ffffff',
+    botColor = null,
     spacing = 10,
     padding = 14,
     radius = 0,
@@ -229,9 +229,14 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   const outerBorder = 3
   const fm = getFrameMetrics(frame)
 
+  const hasHeader = Boolean(topText && topText.trim())
+  const hasBotText = Boolean(botText && botText.trim())
+  const hasDateText = Boolean(dateText && dateText.trim())
+
   // Header box height (matches Strip.jsx header styling)
   const headerFontSize = 0.92 * 16 // 14.72px
-  const headerH = Math.round(headerFontSize * 1.25 + 12 + 2.5) // text + 6px top/bot padding + border
+  const headerH = hasHeader ? Math.round(headerFontSize * 1.25 + 12 + 2.5) : 0 // text + 6px top/bot padding + border
+  const headerGap = hasHeader ? spacing : padding
 
   // Photo slot sizing
   const innerTrackW = baseW - outerBorder * 2 - padding * 2
@@ -249,8 +254,8 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
 
   // Footer sizing
   const footerTopGap = spacing / 2
-  const botLineH = botText ? 18 : 0
-  const dateLineH = showDate && dateText ? 16 : 0
+  const botLineH = hasBotText ? 18 : 0
+  const dateLineH = hasDateText ? 16 : 0
   const bunnyH = 25
   const footerH = footerTopGap + botLineH + dateLineH + bunnyH + 6
 
@@ -258,7 +263,7 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   const totalLogicalH =
     outerBorder * 2 +
     headerH +
-    spacing + // header bottom margin
+    headerGap + // header bottom margin or top padding when header hidden
     gridBlockH +
     spacing + // flex gap before footer
     footerH +
@@ -296,31 +301,33 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   // 2. Header Banner
   const innerX = outerBorder
   const innerW = baseW - outerBorder * 2
-  ctx.fillStyle = headerBg || '#111111'
-  ctx.fillRect(innerX, outerBorder, innerW, headerH)
+  if (hasHeader) {
+    ctx.fillStyle = headerBg || '#111111'
+    ctx.fillRect(innerX, outerBorder, innerW, headerH)
 
-  ctx.strokeStyle = '#111111'
-  ctx.lineWidth = 2.5
-  ctx.beginPath()
-  ctx.moveTo(innerX, outerBorder + headerH - 1.25)
-  ctx.lineTo(innerX + innerW, outerBorder + headerH - 1.25)
-  ctx.stroke()
+    ctx.strokeStyle = '#111111'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(innerX, outerBorder + headerH - 1.25)
+    ctx.lineTo(innerX + innerW, outerBorder + headerH - 1.25)
+    ctx.stroke()
 
-  // Header text with Bangers + 5px tracking
-  ctx.fillStyle = headerColor || '#ffffff'
-  ctx.font = `400 ${headerFontSize}px "Bangers", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  if ('letterSpacing' in ctx) {
-    ctx.letterSpacing = '5px'
-  }
-  ctx.fillText((topText || 'PHOTO BOOTH').toUpperCase(), baseW / 2 + 2.5, outerBorder + (headerH - 2.5) / 2 + 1)
-  if ('letterSpacing' in ctx) {
-    ctx.letterSpacing = '0px'
+    // Header text with Bangers + 5px tracking
+    ctx.fillStyle = headerColor || '#ffffff'
+    ctx.font = `400 ${headerFontSize}px "Bangers", sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    if ('letterSpacing' in ctx) {
+      ctx.letterSpacing = '5px'
+    }
+    ctx.fillText(topText.toUpperCase(), baseW / 2 + 2.5, outerBorder + (headerH - 2.5) / 2 + 1)
+    if ('letterSpacing' in ctx) {
+      ctx.letterSpacing = '0px'
+    }
   }
 
   // 3. Render Photo Slots & Crisp Vector Frames
-  const slotsStartY = outerBorder + headerH + spacing
+  const slotsStartY = outerBorder + headerH + headerGap
   const frameRadii = getFrameRadii(frame, radius)
 
   for (let i = 0; i < displayCount; i++) {
@@ -414,17 +421,20 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
 
-  if (botText) {
-    ctx.fillStyle = darkBg ? '#bbbbbb' : '#555555'
+  if (hasBotText) {
+    ctx.fillStyle = botColor || (darkBg ? '#bbbbbb' : '#555555')
     ctx.font = '600 13.5px "Caveat", cursive'
     ctx.fillText(botText, baseW / 2, footerY)
     footerY += botLineH
   }
 
-  if (showDate && dateText) {
-    ctx.fillStyle = darkBg ? '#888888' : '#999999'
+  if (hasDateText) {
+    ctx.save()
+    ctx.fillStyle = botColor || (darkBg ? '#888888' : '#999999')
+    if (botColor) ctx.globalAlpha = 0.82
     ctx.font = '400 11.5px "Caveat", cursive'
     ctx.fillText(dateText, baseW / 2, footerY)
+    ctx.restore()
     footerY += dateLineH
   }
 

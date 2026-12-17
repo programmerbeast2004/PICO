@@ -482,7 +482,7 @@
   outline: 1.5px solid #111111 !important;
   outline-offset: -4.5px !important;
   box-shadow: 4.5px 4.5px 0px #111111;
-  transform: translate(-1px, -1px);
+  transform: none;
   text-shadow: none !important;
 }
 
@@ -966,10 +966,6 @@
   display: block;
 }
 
-.studio-mobile-dock {
-  display: none;
-}
-
 .sticker-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -1082,25 +1078,6 @@
     max-width: 560px;
   }
 
-  .studio-main {
-    padding-bottom: 108px !important;
-  }
-
-  .studio-mobile-dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 45;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(8px);
-    border-top: 3px solid #111111;
-    box-shadow: 0 -3px 0 rgba(17, 17, 17, 0.08);
-  }
 }
 
 /* ── 3. Standard Mobile Phones (<= 639px) ── */

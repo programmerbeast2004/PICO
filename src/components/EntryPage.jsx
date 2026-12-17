@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import GoldenButterfly from './GoldenButterfly.jsx'
 
 const HOW_IT_WORKS_STEPS = [
@@ -47,24 +48,10 @@ const HOW_IT_WORKS_STEPS = [
   },
 ]
 
-export default function EntryPage({ navigate, bw, showSteps, onOpenSteps, onCloseSteps }) {
+export default function EntryPage({ navigate, bw, showSteps, onCloseSteps }) {
   const landingRef = useRef(null)
   const perchRef = useRef(null)
-  const autoOpenedRef = useRef(false)
   const filter = bw ? 'grayscale(1) contrast(1.15)' : 'none'
-
-  // Auto-open How It Works once for first-time visitors on the landing page only
-  useEffect(() => {
-    if (autoOpenedRef.current) return
-    autoOpenedRef.current = true
-    try {
-      if (!window.localStorage.getItem('pico_how_it_works_seen_v1')) {
-        onOpenSteps()
-      }
-    } catch {
-      // Ignore storage access errors in restricted browsing contexts
-    }
-  }, [onOpenSteps])
 
   // Allow Escape key to dismiss the How It Works modal
   useEffect(() => {
@@ -116,16 +103,16 @@ export default function EntryPage({ navigate, bw, showSteps, onOpenSteps, onClos
       {/* ════════════════════════════════════════════════════════════════
           REVAMPED HOW IT WORKS — CLEAN BENTO CARD FLOW (ZERO EMOJIS)
          ════════════════════════════════════════════════════════════════ */}
-      {showSteps && (
+      {showSteps && createPortal(
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-3 sm:p-5"
+          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-3 sm:p-5"
           onClick={onCloseSteps}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="How PICO Works"
-            className="bg-[#faf8f3] border-[3.5px] border-ink rounded-2xl max-w-[820px] w-full max-h-[90dvh] flex flex-col overflow-hidden animate-pop"
+            className="bg-[#faf8f3] border-[3.5px] border-ink rounded-2xl max-w-[820px] w-full max-h-[calc(100dvh-24px)] sm:max-h-[90dvh] flex flex-col overflow-hidden animate-pop"
             style={{
               boxShadow: '8px 8px 0 #111111',
               fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif",
@@ -214,7 +201,8 @@ export default function EntryPage({ navigate, bw, showSteps, onOpenSteps, onClos
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </main>
   )

@@ -24,11 +24,11 @@ export default function Strip({
   topText,
   botText,
   dateText,
-  showDate,
   bgColor,
   frame,
   headerBg,
   headerColor,
+  botColor,
   spacing,
   padding,
   radius,
@@ -45,6 +45,9 @@ export default function Strip({
   const darkBg       = bgColor === '#111111'
   const filter       = bw ? 'grayscale(1) contrast(1.1)' : 'none'
   const isGrid       = layout === 'grid'
+  const hasHeader    = Boolean(topText && topText.trim())
+  const hasBotText   = Boolean(botText && botText.trim())
+  const hasDateText  = Boolean(dateText && dateText.trim())
 
   return (
     <div
@@ -66,19 +69,21 @@ export default function Strip({
         overflow: 'hidden',
       }}
     >
-      {/* Header */}
-      <div
-        className="font-bangers text-center tracking-[5px] text-[0.92rem] border-b-[2.5px] border-ink flex-shrink-0"
-        style={{
-          background: headerBg,
-          color: headerColor,
-          padding: '6px 4px',
-          margin: `-${padding}px -${padding}px 0`,
-          borderRadius: `${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0`,
-        }}
-      >
-        {topText || 'PHOTO BOOTH'}
-      </div>
+      {/* Header — auto-hidden when empty */}
+      {hasHeader && (
+        <div
+          className="font-bangers text-center tracking-[5px] text-[0.92rem] border-b-[2.5px] border-ink flex-shrink-0"
+          style={{
+            background: headerBg,
+            color: headerColor,
+            padding: '6px 4px',
+            margin: `-${padding}px -${padding}px 0`,
+            borderRadius: `${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0`,
+          }}
+        >
+          {topText}
+        </div>
+      )}
 
       {/* Photo slots container */}
       <div
@@ -152,18 +157,24 @@ export default function Strip({
         })}
       </div>
 
-      {/* Footer */}
+      {/* Footer — each line auto-hides when empty */}
       <div className="flex flex-col items-center gap-1" style={{ marginTop: spacing / 2 }}>
-        <div
-          className="font-caveat text-center font-semibold"
-          style={{ fontSize: '0.82rem', color: darkBg ? '#bbb' : '#555' }}
-        >
-          {botText}
-        </div>
-        {showDate && (
+        {hasBotText && (
+          <div
+            className="font-caveat text-center font-semibold"
+            style={{ fontSize: '0.82rem', color: botColor || (darkBg ? '#bbb' : '#555') }}
+          >
+            {botText}
+          </div>
+        )}
+        {hasDateText && (
           <div
             className="font-caveat text-center"
-            style={{ fontSize: '0.7rem', color: darkBg ? '#888' : '#999' }}
+            style={{
+              fontSize: '0.7rem',
+              color: botColor || (darkBg ? '#888' : '#999'),
+              opacity: botColor ? 0.82 : 1,
+            }}
           >
             {dateText}
           </div>

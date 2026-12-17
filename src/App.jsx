@@ -99,31 +99,20 @@ function getPageFromLocation() {
   return 'entry'
 }
 
-const HOW_IT_WORKS_SEEN_KEY = 'pico_how_it_works_seen_v1'
-
-function markHowItWorksSeen() {
-  try {
-    window.localStorage.setItem(HOW_IT_WORKS_SEEN_KEY, '1')
-  } catch {
-    // Ignore storage access errors in restricted browsing contexts
-  }
-}
-
 export default function App() {
   const [page, setPage]   = useState(getPageFromLocation)
   const [animKey, setAnimKey] = useState(0)
   const [bw, setBw]       = useState(false)
-  const [showHowItWorks, setShowHowItWorks] = useState(false)
+  // Auto-open How It Works on every fresh load / reload starting from the title screen only
+  const [showHowItWorks, setShowHowItWorks] = useState(() => getPageFromLocation() === 'entry')
 
   const closeHowItWorks = () => {
-    markHowItWorksSeen()
     setShowHowItWorks(false)
   }
 
   const navigate = (p) => {
     const target = VALID_PAGES.has(p) ? p : 'entry'
     if (target !== 'entry') {
-      if (showHowItWorks) markHowItWorksSeen()
       setShowHowItWorks(false)
     }
     setAnimKey(k => k + 1)
@@ -184,7 +173,6 @@ export default function App() {
               navigate={navigate}
               bw={bw}
               showSteps={showHowItWorks}
-              onOpenSteps={() => setShowHowItWorks(true)}
               onCloseSteps={closeHowItWorks}
             />
           )}

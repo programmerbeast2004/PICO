@@ -11,29 +11,134 @@ import Bunny from './Bunny.jsx'
 import PrintModal from './PrintModal.jsx'
 import { exportStripBlob } from '../utils/exportStrip.js'
 
+const CAROUSEL_COLORS = [
+  '#111111', '#ffffff', '#faf8f3', '#fdeef4', '#f9a8d4', '#e11d48',
+  '#fb7185', '#fed7aa', '#fef3c7', '#f59e0b', '#bbf7d0', '#a7f3d0',
+  '#dbeafe', '#60a5fa', '#e9d5ff', '#5c4033', '#7f1d1d', '#1e3a8a',
+]
+
+function ColorCarouselRow({ label, value, onChange, presets }) {
+  const trackRef = useRef(null)
+  const colors = Array.from(new Set([...(presets || []), ...CAROUSEL_COLORS]))
+
+  const scrollTrack = (dir) => {
+    trackRef.current?.scrollBy({ left: dir * 130, behavior: 'smooth' })
+  }
+
+  return (
+    <div className="flex items-center gap-2 w-full">
+      <span className="w-[74px] sm:w-[82px] shrink-0 font-bangers text-[11px] sm:text-xs tracking-wider text-ink leading-none">
+        {label}
+      </span>
+
+      <div className="flex-1 min-w-0 flex items-center gap-1 bg-white border-2 border-ink rounded-md px-1 py-0.5">
+        <button
+          type="button"
+          onClick={() => scrollTrack(-1)}
+          aria-label={`Scroll ${label} colors left`}
+          className="w-5 h-6 shrink-0 rounded bg-paper2 hover:bg-paper3 font-extrabold text-xs leading-none flex items-center justify-center cursor-pointer transition-colors"
+        >
+          ‹
+        </button>
+
+        <div
+          ref={trackRef}
+          className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto py-0.5 px-1 scroll-smooth"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {colors.map((c) => {
+            const active = value?.toLowerCase() === c.toLowerCase()
+            return (
+              <button
+                type="button"
+                key={c}
+                onClick={() => onChange(c)}
+                aria-label={`Select ${label} color ${c}`}
+                title={c}
+                className="shrink-0 cursor-pointer box-border transition-transform duration-150 hover:scale-110 active:scale-95"
+                style={{
+                  width: 20,
+                  height: 20,
+                  background: c,
+                  border: active ? '2.5px solid #111111' : '1.5px solid rgba(17,17,17,0.28)',
+                  borderRadius: 5,
+                  boxShadow: active ? '0 0 0 1.5px #ffffff, 0 0 0 3px #111111' : 'none',
+                }}
+              />
+            )
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => scrollTrack(1)}
+          aria-label={`Scroll ${label} colors right`}
+          className="w-5 h-6 shrink-0 rounded bg-paper2 hover:bg-paper3 font-extrabold text-xs leading-none flex items-center justify-center cursor-pointer transition-colors"
+        >
+          ›
+        </button>
+      </div>
+
+      {/* Custom Color Picker */}
+      <label
+        title={`Pick custom ${label} color`}
+        className="w-7 h-7 shrink-0 border-2 border-ink rounded-md cursor-pointer flex items-center justify-center overflow-hidden relative transition-transform duration-150 hover:scale-105"
+        style={{
+          background: 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #3b82f6, #a855f7, #f43f5e)',
+        }}
+      >
+        <input
+          type="color"
+          value={value || '#111111'}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={`Custom ${label} color`}
+          className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+        />
+        <span className="w-2 h-2 rounded-full bg-white border border-ink pointer-events-none" />
+      </label>
+    </div>
+  )
+}
+
 export default function StudioPage({ navigate, bw }) {
   const [photos] = usePhotos()
 
-  const [layout,      setLayout]      = useState('strip')  // 'strip' | 'grid'
-  const [topText,     setTopText]     = useState('PHOTO BOOTH')
-  const [botText,     setBotText]     = useState('PICO ♡')
-  const [dateText,    setDateText]    = useState(DATE_STR)
-  const [showDate,    setShowDate]    = useState(true)
-  const [bgColor,     setBgColor]     = useState('#ffffff')
-  const [frame,       setFrame]       = useState('fr-classic')
-  const [slotCount,   setSlotCount]   = useState(photos.length >= 2 ? Math.min(4, photos.length) : (photos.length === 1 ? 1 : 4))
-  const [headerBg,    setHeaderBg]    = useState('#111111')
+  const [layout, setLayout] = useState('strip')  // 'strip' | 'grid'
+  const [topText, setTopText] = useState('PHOTO BOOTH')
+  const [botText, setBotText] = useState('PICO ♡')
+  const [dateText, setDateText] = useState(DATE_STR)
+  const [bgColor, setBgColor] = useState('#ffffff')
+  const [frame, setFrame] = useState('fr-classic')
+  const [slotCount, setSlotCount] = useState(photos.length >= 2 ? Math.min(4, photos.length) : (photos.length === 1 ? 1 : 4))
+  const [headerBg, setHeaderBg] = useState('#111111')
   const [headerColor, setHeaderColor] = useState('#ffffff')
-  const [spacing,     setSpacing]     = useState(10)
-  const [padding,     setPadding]     = useState(14)
-  const [radius,      setRadius]      = useState(0)
-  const [stickers,    setStickers]    = useState([])
-  const [activeSticker, setActive]    = useState(null)
-  const [activeTab,   setActiveTab]   = useState('layout') // 'layout' | 'text' | 'style' | 'stickers'
+  const [botColor, setBotColor] = useState('')
+  const [spacing, setSpacing] = useState(10)
+  const [padding, setPadding] = useState(14)
+  const [radius, setRadius] = useState(0)
+  const [stickers, setStickers] = useState([])
+  const [activeSticker, setActive] = useState(null)
+  const [activeTab, setActiveTab] = useState('layout') // 'layout' | 'text' | 'style' | 'stickers'
   const [downloading, setDownloading] = useState(false)
-  const [downloaded,  setDownloaded]  = useState(false)
+  const [downloaded, setDownloaded] = useState(false)
   const [showPrintModal, setShowPrintModal] = useState(false)
+  const [showScrollTop, setShowScrollTop] = useState(false)
   const [previewDims, setPreviewDims] = useState({ w: 250, h: 420, scale: 1 })
+
+  useEffect(() => {
+    const checkScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      setShowScrollTop(y > 160 || (maxScroll > 40 && y >= maxScroll - 32))
+    }
+    checkScroll()
+    window.addEventListener('scroll', checkScroll, { passive: true })
+    window.addEventListener('resize', checkScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', checkScroll)
+      window.removeEventListener('resize', checkScroll)
+    }
+  }, [])
 
   const previewColRef = useRef(null)
   const stripRef = useRef(null)
@@ -51,7 +156,7 @@ export default function StudioPage({ navigate, bw }) {
       const vw = window.innerWidth
       const vh = window.innerHeight
       const colW = previewColRef.current?.clientWidth ? previewColRef.current.clientWidth - 8 : vw - 32
-      const availH = vw >= 900 ? Math.max(250, vh - 315) : Math.max(220, vh * 0.48)
+      const availH = vw >= 900 ? Math.max(260, vh - 275) : Math.max(220, vh * 0.48)
       const byH = natH > availH ? availH / natH : 1
       const byW = natW > colW ? colW / natW : 1
       const nextScale = Math.max(0.42, Math.min(1, byH, byW))
@@ -74,7 +179,7 @@ export default function StudioPage({ navigate, bw }) {
       window.removeEventListener('resize', updatePreviewScale)
       ro?.disconnect()
     }
-  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, showDate, frame])
+  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, frame])
 
   /* ── Sticker helpers ── */
   const addSticker = (emoji) => {
@@ -82,7 +187,7 @@ export default function StudioPage({ navigate, bw }) {
       id: Date.now() + Math.random(),
       emoji,
       x: 15 + Math.random() * 100,
-      y: 40  + Math.random() * 200,
+      y: 40 + Math.random() * 200,
       size: 2.0,
       rotate: 0,
     }])
@@ -114,8 +219,8 @@ export default function StudioPage({ navigate, bw }) {
       const scaleFactor = rect.width / (stripRef.current.offsetWidth || rect.width || 1)
       const cx = e.touches ? e.touches[0].clientX : e.clientX
       const cy = e.touches ? e.touches[0].clientY : e.clientY
-      const x  = (cx - rect.left) / scaleFactor - dragInfo.current.offX
-      const y  = (cy - rect.top) / scaleFactor - dragInfo.current.offY
+      const x = (cx - rect.left) / scaleFactor - dragInfo.current.offX
+      const y = (cy - rect.top) / scaleFactor - dragInfo.current.offY
 
       setStickers(prev =>
         (prev || []).filter(s => s && s.id).map(s =>
@@ -129,17 +234,17 @@ export default function StudioPage({ navigate, bw }) {
     const onUp = () => { dragInfo.current = null; setActive(null) }
 
     window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup',   onUp)
+    window.addEventListener('mouseup', onUp)
     /* passive:false needed so preventDefault() can fire WHEN dragging;
        but we only reach preventDefault if dragInfo.current !== null */
     window.addEventListener('touchmove', onMove, { passive: false })
-    window.addEventListener('touchend',  onUp)
+    window.addEventListener('touchend', onUp)
 
     return () => {
       window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup',   onUp)
+      window.removeEventListener('mouseup', onUp)
       window.removeEventListener('touchmove', onMove)
-      window.removeEventListener('touchend',  onUp)
+      window.removeEventListener('touchend', onUp)
     }
   }, [])
 
@@ -154,11 +259,11 @@ export default function StudioPage({ navigate, bw }) {
     topText,
     botText,
     dateText,
-    showDate,
     bgColor,
     frame,
     headerBg,
     headerColor,
+    botColor: botColor || null,
     spacing,
     padding,
     radius,
@@ -284,11 +389,11 @@ export default function StudioPage({ navigate, bw }) {
                 topText={topText}
                 botText={botText}
                 dateText={dateText}
-                showDate={showDate}
                 bgColor={bgColor}
                 frame={frame}
                 headerBg={headerBg}
                 headerColor={headerColor}
+                botColor={botColor || null}
                 spacing={spacing}
                 padding={padding}
                 radius={radius}
@@ -302,37 +407,15 @@ export default function StudioPage({ navigate, bw }) {
             </div>
           </div>
 
-          {/* Action buttons */}
-          <div className="w-full flex flex-col gap-2.5">
+          {/* Action button */}
+          <div className="w-full">
             <button
               type="button"
               onClick={() => setShowPrintModal(true)}
               className="pico-btn pico-btn-lg w-full"
             >
-              <span>🖨️ DONE & PRINT</span>
+              <span>DONE</span>
             </button>
-
-            <div className="flex gap-2 w-full">
-              <button
-                type="button"
-                onClick={() => handleDownloadOrShare(false)}
-                disabled={downloading}
-                className="pico-btn pico-btn-sm is-active flex-1 sm:!min-h-[38px]"
-              >
-                <span>{downloading ? 'SAVING...' : downloaded ? '✓ SAVED!' : '⬇ SAVE PNG'}</span>
-              </button>
-
-              {stickers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearStickers}
-                  className="pico-btn pico-btn-sm sm:!min-h-[38px]"
-                  title="Clear all stickers"
-                >
-                  ✕ STICKERS
-                </button>
-              )}
-            </div>
           </div>
 
           <div className="font-caveat text-[0.7rem] text-ink3 text-center leading-none" style={{ width: '100%' }}>
@@ -348,13 +431,14 @@ export default function StudioPage({ navigate, bw }) {
           <div
             role="tablist"
             aria-label="Strip editing categories"
-            className="flex flex-wrap sm:grid sm:grid-cols-4 gap-1.5 sm:gap-2"
+            className="flex flex-wrap sm:grid sm:grid-cols-5 gap-1.5 sm:gap-2"
           >
             {[
-              { id: 'layout',   label: 'Layout' },
-              { id: 'text',     label: 'Text' },
-              { id: 'style',    label: 'Style' },
-              { id: 'stickers', label: stickers.length ? `Stickers (${stickers.length})` : 'Stickers' },
+              { id: 'layout', label: 'Layout' },
+              { id: 'text', label: 'Text' },
+              { id: 'style', label: 'Style' },
+              { id: 'stickers', label: 'Stickers' },
+              { id: 'template', label: 'Templates' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -362,17 +446,16 @@ export default function StudioPage({ navigate, bw }) {
                 type="button"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`pico-btn pico-btn-sm flex-1 min-w-[68px] sm:w-full !px-1.5 sm:!px-3.5 sm:!min-h-[46px] !text-[10px] sm:!text-[13px] !tracking-[0.2px] sm:!tracking-[1px] ${
-                  activeTab === tab.id ? 'is-active' : ''
-                }`}
+                className={`pico-btn pico-btn-sm flex-1 min-w-[72px] sm:w-full !px-1.5 sm:!px-2.5 sm:!min-h-[46px] !text-[10px] sm:!text-[12.5px] !tracking-[0.2px] sm:!tracking-[0.8px] ${activeTab === tab.id ? 'is-active' : ''
+                  }`}
               >
                 <span>{tab.label}</span>
               </button>
             ))}
           </div>
 
-          {/* Active Tab Body Card */}
-          <ComicCard className="p-3.5 sm:p-6 lg:p-7" style={{ borderRadius: 8, boxShadow: '6px 6px 0 #111' }}>
+          {/* Active Tab Body Card (consistent min-height prevents layout jump across tab switches) */}
+          <ComicCard className="p-3.5 sm:p-6 lg:p-7 sm:min-h-[345px]" style={{ borderRadius: 8, boxShadow: '6px 6px 0 #111' }}>
             {activeTab === 'layout' && (
               <div className="space-y-4 sm:space-y-6">
                 <div>
@@ -412,65 +495,50 @@ export default function StudioPage({ navigate, bw }) {
             )}
 
             {activeTab === 'text' && (
-              <div className="space-y-4">
-                <div className="font-bangers text-sm sm:text-lg tracking-widest mb-1 pb-1.5 border-b-2 border-ink">
-                  ✏️ STRIP TEXT & HEADER
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-                  <div className="[&>div]:!mb-2">
-                    <TextInput label="Top header" value={topText} onChange={setTopText} placeholder="PHOTO BOOTH" />
-                  </div>
-                  <div className="[&>div]:!mb-2">
-                    <TextInput label="Bottom text" value={botText} onChange={setBotText} placeholder="♡ your text ♡" />
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-3">
-                  <div className="flex-1 [&>div]:!mb-0">
-                    <TextInput label="Date / caption" value={dateText} onChange={setDateText} placeholder="Date..." />
-                  </div>
-                  <label className="flex items-center gap-2 font-caveat text-sm text-ink3 cursor-pointer pb-1 shrink-0">
-                    <input type="checkbox" checked={showDate} onChange={e => setShowDate(e.target.checked)} />
-                    Show caption
-                  </label>
+              <div className="space-y-3.5 animate-fade-in">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink">
+                  <span className="font-bangers text-sm sm:text-lg tracking-widest">✏️ STRIP TEXT &amp; COLOURS</span>
+                  <span className="font-caveat text-xs sm:text-sm text-ink3">
+                    clear any field to hide ♡
+                  </span>
                 </div>
 
-                <div className="pt-1 border-t border-ink/15 flex flex-wrap gap-5">
-                  <div>
-                    <div className="font-caveat text-xs text-ink3 mb-1.5 font-bold">Header Background</div>
-                    <div className="flex gap-1.5 flex-wrap">
-                      {HEADER_BG_COLORS.map(c => (
-                        <button
-                          type="button"
-                          key={c}
-                          onClick={() => setHeaderBg(c)}
-                          aria-label={`Header background ${c}`}
-                          style={{
-                            width: 24, height: 24, background: c,
-                            border: headerBg === c ? '3px solid #111' : '1.5px solid #aaa',
-                            borderRadius: 5, cursor: 'pointer', flexShrink: 0,
-                          }}
-                        />
-                      ))}
-                    </div>
+                {/* Compact 3-Field Row — Leaving any field empty hides it automatically */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="[&>div]:!mb-0">
+                    <TextInput label="Top header" value={topText} onChange={setTopText} placeholder="Hidden when empty" />
                   </div>
-                  <div>
-                    <div className="font-caveat text-xs text-ink3 mb-1.5 font-bold">Header Text</div>
-                    <div className="flex gap-1.5 flex-wrap">
-                      {HEADER_TEXT_COLORS.map(c => (
-                        <button
-                          type="button"
-                          key={c}
-                          onClick={() => setHeaderColor(c)}
-                          aria-label={`Header text ${c}`}
-                          style={{
-                            width: 24, height: 24, background: c,
-                            border: headerColor === c ? '3px solid #111' : '1.5px solid #aaa',
-                            borderRadius: 5, cursor: 'pointer', flexShrink: 0,
-                          }}
-                        />
-                      ))}
-                    </div>
+                  <div className="[&>div]:!mb-0">
+                    <TextInput label="Bottom text" value={botText} onChange={setBotText} placeholder="Hidden when empty" />
                   </div>
+                  <div className="[&>div]:!mb-0">
+                    <TextInput label="Date / caption" value={dateText} onChange={setDateText} placeholder="Hidden when empty" />
+                  </div>
+                </div>
+
+                {/* Compact Comic-Bordered 3-Row Colour Carousel Bar */}
+                <div
+                  className="bg-paper border-2 border-ink rounded-lg p-2.5 sm:p-3 space-y-2"
+                  style={{ boxShadow: '3px 3px 0 #111111' }}
+                >
+                  <ColorCarouselRow
+                    label="Header Bg"
+                    value={headerBg}
+                    onChange={setHeaderBg}
+                    presets={HEADER_BG_COLORS}
+                  />
+                  <ColorCarouselRow
+                    label="Header Text"
+                    value={headerColor}
+                    onChange={setHeaderColor}
+                    presets={HEADER_TEXT_COLORS}
+                  />
+                  <ColorCarouselRow
+                    label="Footer Text"
+                    value={botColor || (bgColor === '#111111' ? '#bbbbbb' : '#555555')}
+                    onChange={setBotColor}
+                    presets={HEADER_TEXT_COLORS}
+                  />
                 </div>
               </div>
             )}
@@ -491,9 +559,9 @@ export default function StudioPage({ navigate, bw }) {
                         style={{
                           background:
                             opt.value === 'stripe' ? 'repeating-linear-gradient(45deg,#fff,#fff 3px,#eee 3px,#eee 6px)'
-                            : opt.value === 'dots'  ? 'radial-gradient(circle,#bbb 1px,transparent 1px) #f5f5f5'
-                            : opt.value === 'hatch' ? 'repeating-linear-gradient(0deg,transparent,transparent 5px,#ddd 5px,#ddd 6px),repeating-linear-gradient(90deg,transparent,transparent 5px,#ddd 5px,#ddd 6px) #fafafa'
-                            : opt.value,
+                              : opt.value === 'dots' ? 'radial-gradient(circle,#bbb 1px,transparent 1px) #f5f5f5'
+                                : opt.value === 'hatch' ? 'repeating-linear-gradient(0deg,transparent,transparent 5px,#ddd 5px,#ddd 6px),repeating-linear-gradient(90deg,transparent,transparent 5px,#ddd 5px,#ddd 6px) #fafafa'
+                                  : opt.value,
                           backgroundSize: opt.value === 'stripe' ? '12px 12px' : opt.value === 'dots' ? '7px 7px' : undefined,
                           border: '2px solid #111111',
                           borderRadius: '0px',
@@ -613,36 +681,42 @@ export default function StudioPage({ navigate, bw }) {
                 )}
               </div>
             )}
+
+            {activeTab === 'template' && (
+              <div className="space-y-3">
+                <div className="font-bangers text-sm sm:text-lg tracking-widest pb-1.5 border-b-2 border-ink">
+                  ✦ TEMPLATES
+                </div>
+                <div className="font-caveat text-sm sm:text-base text-ink3 text-center py-8">
+                  Custom strip &amp; card presets will live here ♡
+                </div>
+              </div>
+            )}
           </ComicCard>
         </div>
       </div>
 
-      {/* Mobile & Portrait-Tablet Quick Bar (portaled to body so always fixed & visible) */}
+      {/* Floating round black scroll-to-top button (slides in when scrolled down) */}
       {createPortal(
-        <div className="studio-mobile-dock" aria-label="Quick Studio Actions">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="pico-btn pico-btn-sm is-active shrink-0 !px-2.5 !text-[10px] sm:!text-[11px]"
-          >
-            <span>↑ TOP</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDownloadOrShare(false)}
-            disabled={downloading}
-            className="pico-btn pico-btn-sm pico-btn-secondary shrink-0 !px-3 !text-[10px] sm:!text-[11px]"
-          >
-            <span>{downloading ? '...' : downloaded ? '✓ SAVED' : '⬇ SAVE'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPrintModal(true)}
-            className="pico-btn pico-btn-sm flex-1 !text-[10.5px] sm:!text-[11.5px]"
-          >
-            <span>🖨️ PRINT</span>
-          </button>
-        </div>,
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll to top"
+          title="Scroll to top"
+          aria-hidden={!showScrollTop}
+          tabIndex={showScrollTop ? 0 : -1}
+          style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
+          className={`fixed right-4 z-[9000] w-11 h-11 rounded-full bg-[#111111] text-white border-2 border-[#111111] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.28)] hover:bg-black/85 active:scale-95 transition-all duration-300 ease-out cursor-pointer ${
+            showScrollTop
+              ? 'opacity-100 translate-y-0 pointer-events-auto'
+              : 'opacity-0 translate-y-6 pointer-events-none'
+          }`}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="m5 12 7-7 7 7" />
+          </svg>
+        </button>,
         document.body
       )}
 
