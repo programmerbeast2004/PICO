@@ -10,6 +10,9 @@ import Strip from './Strip.jsx'
 import Bunny from './Bunny.jsx'
 import PrintModal from './PrintModal.jsx'
 import { exportStripBlob } from '../utils/exportStrip.js'
+import { STRIP_TEMPLATES } from '../templates/index.jsx'
+import { POLAROID_PRESETS } from '../templates/vintagePolaroid.jsx'
+import { EDITORIAL_LAYOUTS, isWideLayout } from '../utils/layoutPresets.js'
 
 function RainbowColorBtn({ label, value, onChange, title }) {
   return (
@@ -82,6 +85,8 @@ export default function StudioPage({ navigate, bw }) {
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const [template, setTemplate] = useState('none')
+  const [ticketOrientation, setTicketOrientation] = useState('sideways')
+  const [polaroidPreset, setPolaroidPreset] = useState('dusty-sepia')
   const [previewDims, setPreviewDims] = useState({ w: 250, h: 420, scale: 1 })
 
   useEffect(() => {
@@ -104,7 +109,7 @@ export default function StudioPage({ navigate, bw }) {
   const dragInfo = useRef(null)  // null = idle | { id, offX, offY } = dragging
 
   // Base unscaled width of the Strip preview; auto-shrinks only the preview box when 3-4 pics grow tall
-  const baseStripW = layout === 'grid' ? 360 : 284
+  const baseStripW = isWideLayout(layout) ? 360 : 284
 
   useEffect(() => {
     const updatePreviewScale = () => {
@@ -131,14 +136,13 @@ export default function StudioPage({ navigate, bw }) {
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(updatePreviewScale)
       if (stripRef.current) ro.observe(stripRef.current)
-      if (previewColRef.current) ro.observe(previewColRef.current)
     }
     window.addEventListener('resize', updatePreviewScale)
     return () => {
       window.removeEventListener('resize', updatePreviewScale)
       ro?.disconnect()
     }
-  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, frame, template])
+  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, frame, template, ticketOrientation, polaroidPreset])
 
   /* ── Sticker helpers ── */
   const addSticker = (emoji) => {
@@ -229,6 +233,8 @@ export default function StudioPage({ navigate, bw }) {
     stickers,
     bw,
     template,
+    ticketOrientation,
+    polaroidPreset,
   }
 
   /* ── Crystal-Clear High-DPI Lossless PNG Download & Share ── */
@@ -347,6 +353,8 @@ export default function StudioPage({ navigate, bw }) {
                 slotCount={slotCount}
                 layout={layout}
                 template={template}
+                ticketOrientation={ticketOrientation}
+                polaroidPreset={polaroidPreset}
                 topText={topText}
                 botText={botText}
                 dateText={dateText}
@@ -431,12 +439,34 @@ export default function StudioPage({ navigate, bw }) {
                       🖼️ 2×2 Card
                     </PillBtn>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-4 gap-2 mb-3">
                     {[1, 2, 3, 4].map(n => (
                       <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)} className="w-full sm:!min-h-[44px] !px-2 sm:!px-3 !text-[10px] sm:!text-[12px] !tracking-[0.2px] sm:!tracking-[0.6px]">
                         {n} {n === 1 ? 'Pic' : 'Pics'}
                       </PillBtn>
                     ))}
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {EDITORIAL_LAYOUTS.map((ed) => {
+                      const active = layout === ed.id
+                      return (
+                        <button
+                          key={ed.id}
+                          type="button"
+                          onClick={() => {
+                            setLayout(ed.id)
+                            setSlotCount(ed.slots)
+                          }}
+                          className={`rounded-lg border-[1.5px] border-ink px-1.5 py-1.5 text-center cursor-pointer transition-all ${
+                            active
+                              ? 'bg-ink text-white shadow-[2px_2px_0_rgba(17,17,17,0.3)]'
+                              : 'bg-[#faf8f3] text-ink hover:bg-white'
+                          }`}
+                        >
+                          <div className="text-[10px] font-extrabold tracking-wide leading-tight">{ed.label}</div>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
@@ -1029,62 +1059,84 @@ export default function StudioPage({ navigate, bw }) {
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {/* Default Classic Strip */}
-                  <button
-                    type="button"
-                    onClick={() => setTemplate('none')}
-                    className={`text-left rounded-xl border-2 border-ink p-2.5 cursor-pointer transition-all flex flex-col gap-2 ${
-                      template === 'none'
-                        ? 'bg-[#fdeef4] shadow-[4px_4px_0_#111111]'
-                        : 'bg-[#faf8f3] hover:bg-white shadow-[2px_2px_0_#111111]'
-                    }`}
-                  >
-                    <div className="w-full h-24 rounded-lg bg-white border border-ink/20 flex items-center justify-center p-2">
-                      <div className="w-10 h-full border-2 border-ink bg-white flex flex-col overflow-hidden">
-                        <div className="h-2.5 bg-ink" />
-                        <div className="flex-1 p-1 flex flex-col gap-1">
-                          <div className="flex-1 bg-ink/10 border border-ink/40" />
-                          <div className="flex-1 bg-ink/10 border border-ink/40" />
-                        </div>
-                      </div>
+                {template === 'theater-ticket' && slotCount === 1 && (
+                  <div className="bg-[#faf8f3] border-2 border-ink rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <span className="font-bangers text-xs tracking-wider text-ink">1-PIC TICKET ORIENTATION</span>
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { id: 'sideways', label: 'Sideways' },
+                        { id: 'portrait', label: 'Portrait' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setTicketOrientation(opt.id)}
+                          className={`px-2.5 py-1 rounded-md border-[1.5px] text-[10.5px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+                            ticketOrientation === opt.id
+                              ? 'bg-ink text-white border-ink'
+                              : 'bg-white text-ink3 border-ink/25 hover:border-ink hover:text-ink'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">CLASSIC</span>
-                      {template === 'none' && (
-                        <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[9px] font-extrabold uppercase">ACTIVE</span>
-                      )}
-                    </div>
-                  </button>
+                  </div>
+                )}
 
-                  {/* Queen of Hearts Playing Card */}
-                  <button
-                    type="button"
-                    onClick={() => setTemplate('queen-hearts')}
-                    className={`text-left rounded-xl border-2 border-ink p-2.5 cursor-pointer transition-all flex flex-col gap-2 ${
-                      template === 'queen-hearts'
-                        ? 'bg-[#fdeef4] shadow-[4px_4px_0_#111111]'
-                        : 'bg-[#faf8f3] hover:bg-white shadow-[2px_2px_0_#111111]'
-                    }`}
-                  >
-                    <div className="w-full h-24 rounded-lg bg-white border border-ink/20 flex items-center justify-center p-2">
-                      <div className="w-11 h-full bg-white border border-black/15 shadow-sm p-1.5 relative flex items-center justify-center">
-                        <div className="w-full h-full border border-[#e11d48] rounded-[3px] p-0.5 flex flex-col gap-0.5 relative">
-                          <span className="absolute -top-1.5 -left-1 bg-white px-0.5 text-[7px] font-black leading-none text-[#e11d48]">Q♥</span>
-                          <div className="flex-1 bg-[#fdeef4] border border-[#e11d48]/70 rounded-[2px]" />
-                          <div className="flex-1 bg-[#fdeef4] border border-[#e11d48]/70 rounded-[2px]" />
-                          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[6px] leading-none">❤️❤️❤️</span>
-                          <span className="absolute -bottom-1.5 -right-1 bg-white px-0.5 text-[7px] font-black leading-none text-[#e11d48] rotate-180">Q♥</span>
+                {template === 'vintage-polaroid' && (
+                  <div className="bg-[#faf8f3] border-2 border-ink rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bangers text-xs tracking-wider text-ink">DUSTY FILM PRESET</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {POLAROID_PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setPolaroidPreset(p.id)}
+                          className={`px-2.5 py-1 rounded-md border-[1.5px] text-[10.5px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                            polaroidPreset === p.id
+                              ? 'bg-ink text-white border-ink'
+                              : 'bg-white text-ink3 border-ink/25 hover:border-ink hover:text-ink'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-black/25 shrink-0"
+                            style={{ background: p.paperBg }}
+                          />
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="max-h-[300px] sm:max-h-[330px] overflow-y-auto pr-1.5 pb-1.5 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {STRIP_TEMPLATES.map((tpl) => {
+                    const active = template === tpl.id
+                    const Thumb = tpl.Thumb
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setTemplate(tpl.id)}
+                        className={`text-left rounded-xl border-2 border-ink p-2.5 cursor-pointer transition-all flex flex-col gap-2 ${
+                          active
+                            ? 'bg-[#fdeef4] shadow-[4px_4px_0_#111111]'
+                            : 'bg-[#faf8f3] hover:bg-white shadow-[2px_2px_0_#111111]'
+                        }`}
+                      >
+                        <div className="w-full h-24 rounded-lg bg-white border border-ink/20 flex items-center justify-center p-2">
+                          <Thumb />
                         </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">QUEEN ♥</span>
-                      {template === 'queen-hearts' && (
-                        <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[9px] font-extrabold uppercase">ACTIVE</span>
-                      )}
-                    </div>
-                  </button>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">{tpl.name}</span>
+                          {active && (
+                            <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[9px] font-extrabold uppercase">ACTIVE</span>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )}

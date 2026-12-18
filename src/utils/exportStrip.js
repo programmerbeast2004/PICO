@@ -1,3 +1,6 @@
+import { getTemplateById } from '../templates/index.jsx'
+import { isWideLayout, computeCanvasLayoutSlots } from './layoutPresets.js'
+
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -63,7 +66,7 @@ function drawImageCover(ctx, img, dx, dy, dw, dh) {
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)
 }
 
-function drawStripBackground(ctx, bgColor, w, h, scale) {
+export function drawStripBackground(ctx, bgColor, w, h, scale) {
   if (bgColor === 'stripe') {
     const tile = document.createElement('canvas')
     const step = 10 * Math.SQRT2 * scale
@@ -126,14 +129,14 @@ function drawStripBackground(ctx, bgColor, w, h, scale) {
   ctx.fillRect(0, 0, w, h)
 }
 
-function getFrameRadii(frame, userRadius) {
+export function getFrameRadii(frame, userRadius) {
   if (frame === 'fr-rounded') return [12, 12, 12, 12]
   if (frame === 'fr-scallop') return [20, 4, 20, 4]
   const r = userRadius > 0 ? Math.max(0, userRadius - 3) : 0
   return [r, r, r, r]
 }
 
-function getFrameMetrics(frame) {
+export function getFrameMetrics(frame) {
   switch (frame) {
     case 'fr-double':
       return { margin: 4, padTop: 2, padSide: 2, padBot: 2, borderW: 2.5 }
@@ -150,6 +153,96 @@ function getFrameMetrics(frame) {
     default:
       return { margin: 0, padTop: 2, padSide: 2, padBot: 2, borderW: 3 }
   }
+}
+
+export function getThemedFrameMetrics(frame, defaultBorderW = 0) {
+  if (!frame || frame === 'fr-classic') {
+    return { margin: 0, padTop: 0, padSide: 0, padBot: 0, borderW: defaultBorderW }
+  }
+  return getFrameMetrics(frame)
+}
+
+export function getSlotFrameStyle(frame, radius = 0, defaultBorder = 'none', defaultRadius = 0, defaultBg = '#ffffff') {
+  const customOuterR = radius > 0 ? Math.max(0, radius - 3) : undefined
+  const isCustomFrame = Boolean(frame && frame !== 'fr-classic')
+  const innerRadius =
+    frame === 'fr-rounded' ? 9
+    : frame === 'fr-scallop' ? '17px 2px 17px 2px'
+    : radius > 0 ? Math.max(0, radius - 5) : defaultRadius
+
+  if (!isCustomFrame) {
+    return {
+      isCustomFrame: false,
+      wrapperClass: '',
+      wrapperStyle: {
+        border: defaultBorder,
+        borderRadius: radius > 0 ? radius : defaultRadius,
+        backgroundColor: defaultBg,
+      },
+      innerRadius: radius > 0 ? radius : defaultRadius,
+    }
+  }
+  return {
+    isCustomFrame: true,
+    wrapperClass: frame,
+    wrapperStyle: {
+      ...(customOuterR !== undefined ? { borderRadius: customOuterR } : {}),
+      boxSizing: 'border-box',
+    },
+    innerRadius,
+  }
+}
+
+export function drawFrameBackdropCanvas(ctx, { frame, fx, fy, fw, fh, frameRadii, scale = 1, paperFill = '#ffffff' }) {
+  if (frame === 'fr-shadow') {
+    ctx.fillStyle = '#111111'
+    ctx.fillRect(fx + 4, fy + 4, fw, fh)
+  } else if (frame === 'fr-polaroid') {
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.18)'
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetX = 2 * scale
+    ctx.shadowOffsetY = 3 * scale
+    ctx.fillStyle = paperFill
+    ctx.fillRect(fx, fy, fw, fh)
+    ctx.restore()
+  }
+
+  ctx.save()
+  roundedRectPath(ctx, fx, fy, fw, fh, frameRadii)
+  ctx.fillStyle = paperFill
+  ctx.fill()
+  ctx.restore()
+}
+
+export function drawFrameStrokeCanvas(ctx, { frame, fm, fx, fy, fw, fh, frameRadii, strokeColor = '#111111' }) {
+  ctx.save()
+  ctx.strokeStyle = strokeColor
+  ctx.lineWidth = fm.borderW
+  if (frame === 'fr-dashed') {
+    ctx.setLineDash([6, 4])
+  } else if (frame === 'fr-dotted') {
+    ctx.lineCap = 'round'
+    ctx.setLineDash([0.5, 5])
+  }
+  roundedRectPath(ctx, fx + fm.borderW / 2, fy + fm.borderW / 2, fw - fm.borderW, fh - fm.borderW, frameRadii)
+  ctx.stroke()
+
+  if (frame === 'fr-double') {
+    ctx.setLineDash([])
+    ctx.lineWidth = 2
+    const offset = 3
+    roundedRectPath(
+      ctx,
+      fx - offset,
+      fy - offset,
+      fw + offset * 2,
+      fh + offset * 2,
+      frameRadii.map((r) => (r > 0 ? r + offset : 0))
+    )
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 async function getBunnyImage() {
@@ -195,87 +288,6 @@ function applyBWFilterToCanvas(canvas) {
  * Zero DOM cloning distortion, zero fractional scaling blur, 100% locked 4:3 photo aspect,
  * razor-sharp vector borders/frames, and print-ready crispness at any zoom level.
  */
-function drawPixelQCanvas(ctx, x, y, px, color = '#e11d48') {
-  const rows = [
-    [1, 1, 1],
-    [1, 0, 0, 0, 1],
-    [1, 0, 0, 0, 1],
-    [1, 0, 0, 0, 1],
-    [1, 0, 1, 0, 1],
-    [1, 1, 0, 1, 0],
-    [0, 1, 1, 0, 1],
-  ]
-  ctx.fillStyle = color
-  const coords = [
-    [1, 0, 3, 1],
-    [0, 1, 1, 4],
-    [4, 1, 1, 4],
-    [2, 4, 1, 1],
-    [1, 5, 2, 1],
-    [3, 5, 1, 1],
-    [4, 6, 1, 1],
-  ]
-  for (const [cx, cy, cw, ch] of coords) {
-    ctx.fillRect(x + cx * px, y + cy * px, cw * px, ch * px)
-  }
-  void rows
-}
-
-function drawPixelHeartCanvas(ctx, x, y, px, color = '#e11d48', outlined = false) {
-  if (outlined) {
-    const outlineRows = [
-      '011000110',
-      '111101111',
-      '111111111',
-      '111111111',
-      '011111110',
-      '001111100',
-      '000111000',
-      '000010000',
-    ]
-    ctx.fillStyle = '#111111'
-    outlineRows.forEach((row, ry) => {
-      for (let rx = 0; rx < row.length; rx++) {
-        if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
-      }
-    })
-    const fillRows = [
-      '000000000',
-      '011000110',
-      '011111110',
-      '011111110',
-      '001111100',
-      '000111000',
-      '000010000',
-      '000000000',
-    ]
-    ctx.fillStyle = color
-    fillRows.forEach((row, ry) => {
-      for (let rx = 0; rx < row.length; rx++) {
-        if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
-      }
-    })
-    ctx.fillStyle = '#fca5a5'
-    ctx.fillRect(x + 2 * px, y + 2 * px, px, px)
-    return
-  }
-
-  const rows = [
-    '0110110',
-    '1111111',
-    '1111111',
-    '0111110',
-    '0011100',
-    '0001000',
-  ]
-  ctx.fillStyle = color
-  rows.forEach((row, ry) => {
-    for (let rx = 0; rx < row.length; rx++) {
-      if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
-    }
-  })
-}
-
 export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = {}) {
   if (document.fonts?.ready) {
     try {
@@ -303,145 +315,19 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
     template = 'none',
   } = stripProps || {}
 
-  const isGrid = layout === 'grid'
-  const baseW = isGrid ? 285 : 205
+  const activeTpl = getTemplateById(template)
+  if (activeTpl?.renderCanvas) {
+    return activeTpl.renderCanvas(
+      stripProps,
+      { scale, refWidth },
+      { loadImage, roundedRectPath, drawImageCover, applyBWFilterToCanvas }
+    )
+  }
+
+  const isWide = isWideLayout(layout)
+  const baseW = isWide ? 285 : 205
   const displayCount = Math.min(slotCount, 4)
   const activePhotos = photos.slice(0, displayCount)
-
-  if (template === 'queen-hearts') {
-    const outerPad = 18
-    const innerPad = 5
-    const qGap = 7
-    const cols = isGrid ? 2 : 1
-    const rows = isGrid ? Math.ceil(displayCount / 2) : displayCount
-    const frameW = baseW - outerPad * 2
-    const innerTrackW = frameW - innerPad * 2
-    const slotW = isGrid ? (innerTrackW - qGap) / 2 : innerTrackW
-    const slotH = slotW * 0.75
-    const frameH = innerPad * 2 + rows * slotH + Math.max(0, rows - 1) * qGap
-    const totalLogicalH = outerPad * 2 + frameH
-
-    const safeMaxScale = Math.max(4, Math.floor(3960 / Math.max(baseW, totalLogicalH)))
-    const renderScale = Math.min(8, Math.max(scale, safeMaxScale))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(baseW * renderScale)
-    canvas.height = Math.round(totalLogicalH * renderScale)
-    const ctx = canvas.getContext('2d')
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-
-    const loadedImgs = await Promise.all(
-      activePhotos.map((p) => (p?.url ? loadImage(p.url).catch(() => null) : null))
-    )
-
-    ctx.save()
-    ctx.scale(renderScale, renderScale)
-
-    // Outer white playing card
-    roundedRectPath(ctx, 0, 0, baseW, totalLogicalH, 6)
-    ctx.fillStyle = '#ffffff'
-    ctx.fill()
-    ctx.strokeStyle = '#e2dfd9'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-
-    // Crimson playing-card frame
-    roundedRectPath(ctx, outerPad, outerPad, frameW, frameH, 10)
-    ctx.strokeStyle = '#e11d48'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-
-    // Photo slots
-    for (let i = 0; i < displayCount; i++) {
-      const col = isGrid ? i % cols : 0
-      const row = isGrid ? Math.floor(i / cols) : i
-      const sx = outerPad + innerPad + col * (slotW + qGap)
-      const sy = outerPad + innerPad + row * (slotH + qGap)
-
-      ctx.save()
-      roundedRectPath(ctx, sx, sy, slotW, slotH, 7)
-      ctx.clip()
-      ctx.fillStyle = '#f4f1ec'
-      ctx.fillRect(sx, sy, slotW, slotH)
-      const img = loadedImgs[i]
-      if (img) {
-        drawImageCover(ctx, img, sx, sy, slotW, slotH)
-      }
-      ctx.restore()
-
-      ctx.strokeStyle = '#e11d48'
-      ctx.lineWidth = 1.25
-      roundedRectPath(ctx, sx, sy, slotW, slotH, 7)
-      ctx.stroke()
-    }
-
-    // Top-left & Bottom-right corner masks + Pixel Q ♥
-    const drawCornerIndex = (cx, cy, rotated) => {
-      ctx.save()
-      if (rotated) {
-        ctx.translate(cx, cy)
-        ctx.rotate(Math.PI)
-        ctx.translate(-cx, -cy)
-      }
-      ctx.fillStyle = '#ffffff'
-      roundedRectPath(ctx, cx - 10, cy - 11, 20, 31, 4)
-      ctx.fill()
-      drawPixelQCanvas(ctx, cx - 6.5, cy - 8, 2.5, '#e11d48')
-      drawPixelHeartCanvas(ctx, cx - 6, cy + 10.5, 1.7, '#e11d48', false)
-      ctx.restore()
-    }
-    drawCornerIndex(outerPad, outerPad, false)
-    drawCornerIndex(outerPad + frameW, outerPad + frameH, true)
-
-    // 3 Pixel Hearts divider
-    const dividerAfterIdx = displayCount >= 4 ? 1 : 0
-    const heartsY = displayCount === 1
-      ? outerPad + frameH - 6
-      : isGrid
-        ? outerPad + frameH / 2 - 6
-        : outerPad + ((dividerAfterIdx + 1) / displayCount) * frameH - 6
-    const heartPx = 1.55
-    const heartW = 9 * heartPx
-    const heartGap = 3
-    const totalHeartsW = heartW * 3 + heartGap * 2
-    const startHX = baseW / 2 - totalHeartsW / 2
-
-    if (displayCount === 1 || isGrid) {
-      ctx.fillStyle = '#ffffff'
-      roundedRectPath(ctx, startHX - 5, heartsY - 2, totalHeartsW + 10, 8 * heartPx + 4, 6)
-      ctx.fill()
-    }
-    for (let h = 0; h < 3; h++) {
-      drawPixelHeartCanvas(ctx, startHX + h * (heartW + heartGap), heartsY, heartPx, '#ef4444', true)
-    }
-
-    // Stickers
-    const domW = refWidth || baseW
-    const posScale = baseW / domW
-    for (const s of stickers) {
-      if (!s || !s.emoji) continue
-      const sx = (s.x || 0) * posScale
-      const sy = (s.y || 0) * posScale
-      const fontPx = (s.size || 2) * 16 * posScale
-      ctx.save()
-      ctx.font = `${fontPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
-      ctx.textBaseline = 'top'
-      ctx.textAlign = 'left'
-      const metrics = ctx.measureText(s.emoji)
-      const ew = metrics.width || fontPx
-      const eh = fontPx
-      ctx.translate(sx + ew / 2, sy + eh / 2)
-      ctx.rotate(((s.rotate || 0) * Math.PI) / 180)
-      ctx.fillText(s.emoji, -ew / 2, -eh / 2)
-      ctx.restore()
-    }
-
-    ctx.restore()
-    if (bw) {
-      applyBWFilterToCanvas(canvas)
-    }
-    return canvas
-  }
   const darkBg = bgColor === '#111111'
   const outerBorder = 3
   const fm = getFrameMetrics(frame)
@@ -455,19 +341,18 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   const headerH = hasHeader ? Math.round(headerFontSize * 1.25 + 12 + 2.5) : 0 // text + 6px top/bot padding + border
   const headerGap = hasHeader ? spacing : padding
 
-  // Photo slot sizing
+  // Photo slot sizing via shared layout preset calculator
   const innerTrackW = baseW - outerBorder * 2 - padding * 2
-  const cols = isGrid ? 2 : 1
-  const rows = isGrid ? Math.ceil(displayCount / 2) : displayCount
-  const slotW = isGrid ? (innerTrackW - spacing) / 2 : innerTrackW
-  const frameOuterW = slotW - fm.margin * 2
-  const photoW = Math.max(10, frameOuterW - fm.borderW * 2 - fm.padSide * 2)
-  // Strict 4:3 aspect ratio mathematically enforced
-  const photoH = photoW * 0.75
-  const frameOuterH = photoH + fm.borderW * 2 + fm.padTop + fm.padBot
-  const cellH = frameOuterH + fm.margin * 2
-
-  const gridBlockH = rows * cellH + Math.max(0, rows - 1) * spacing
+  const slotsStartY = outerBorder + headerH + headerGap
+  const { slots: canvasSlots, gridBlockH } = computeCanvasLayoutSlots({
+    layout,
+    displayCount,
+    innerTrackW,
+    spacing,
+    startX: outerBorder + padding,
+    startY: slotsStartY,
+    fm,
+  })
 
   // Footer sizing
   const footerTopGap = spacing / 2
@@ -544,19 +429,10 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
   }
 
   // 3. Render Photo Slots & Crisp Vector Frames
-  const slotsStartY = outerBorder + headerH + headerGap
   const frameRadii = getFrameRadii(frame, radius)
 
   for (let i = 0; i < displayCount; i++) {
-    const col = isGrid ? i % 2 : 0
-    const row = isGrid ? Math.floor(i / 2) : i
-    const cellX = outerBorder + padding + col * (slotW + spacing)
-    const cellY = slotsStartY + row * (cellH + spacing)
-
-    const fx = cellX + fm.margin
-    const fy = cellY + fm.margin
-    const fw = frameOuterW
-    const fh = frameOuterH
+    const { fx, fy, fw, fh, photoW, photoH } = canvasSlots[i]
 
     // Frame shadow (fr-shadow / fr-polaroid)
     if (frame === 'fr-shadow') {
