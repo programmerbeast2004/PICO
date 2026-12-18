@@ -78,43 +78,52 @@ export default function PrintModal({
   const [isPrinting, setIsPrinting] = useState(false)
   const [isDone, setIsDone] = useState(false)
   const [computedScale, setComputedScale] = useState(0.70)
+  const [measuredH, setMeasuredH] = useState(null)
   const [showSheetModal, setShowSheetModal] = useState(false)
 
   const chamberRef = useRef(null)
+  const stripInnerRef = useRef(null)
   const isGrid = stripProps?.layout === 'grid'
   const slotCount = stripProps?.slotCount || 4
 
-  // Natural unscaled dimensions of the Strip
-  let naturalWidth = isGrid ? 260 : 190
-  let naturalHeight = 540
+  // Natural unscaled dimensions of the Strip (uses live measured height when available)
+  const naturalWidth = isGrid ? 260 : 190
+  let fallbackHeight = 540
   if (isGrid) {
-    naturalHeight = 380
+    fallbackHeight = 380
   } else if (slotCount === 1) {
-    naturalHeight = 250
+    fallbackHeight = 250
   } else if (slotCount === 2) {
-    naturalHeight = 350
+    fallbackHeight = 350
   } else if (slotCount === 3) {
-    naturalHeight = 440
+    fallbackHeight = 440
   }
+  const naturalHeight = measuredH || fallbackHeight
 
   // Auto-scale strip so it ALWAYS fits both width & height of chamber cleanly across all devices
   const updateFitScale = useCallback(() => {
     if (!chamberRef.current) return
+    const liveH = stripInnerRef.current?.offsetHeight
+    if (liveH && Math.abs(liveH - (measuredH || 0)) > 2) {
+      setMeasuredH(liveH)
+    }
+    const effectiveH = liveH || naturalHeight
     const availH = chamberRef.current.clientHeight || 300
     const availW = chamberRef.current.clientWidth || 300
-    const ratioH = (availH - 12) / naturalHeight
+    const ratioH = (availH - 18) / effectiveH
     const ratioW = (availW - 24) / naturalWidth
     const fit = Math.min(0.86, Math.max(0.36, Math.min(ratioH, ratioW)))
     setComputedScale(fit)
-  }, [naturalHeight, naturalWidth])
+  }, [measuredH, naturalHeight, naturalWidth])
 
   useEffect(() => {
     if (!isOpen) return
     updateFitScale()
     let ro = null
-    if (typeof ResizeObserver !== 'undefined' && chamberRef.current) {
+    if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(updateFitScale)
-      ro.observe(chamberRef.current)
+      if (chamberRef.current) ro.observe(chamberRef.current)
+      if (stripInnerRef.current) ro.observe(stripInnerRef.current)
     }
     window.addEventListener('resize', updateFitScale)
     return () => {
@@ -149,25 +158,30 @@ export default function PrintModal({
     setProgress(0)
 
     let start = null
-    const duration = 1850 // Crisp 1.85s thermal feed animation
+    const duration = 1750 // Crisp 1.75s thermal feed animation
     let lastBuzz = 0
     let rafId = null
 
     const step = (timestamp) => {
       if (!start) start = timestamp
       const elapsed = timestamp - start
-      const p = Math.min(1, elapsed / duration)
+      const raw = Math.min(1, elapsed / duration)
+      // Smooth ease-out with subtle mechanical printer cadence
+      const eased = 1 - Math.pow(1 - raw, 2.2)
+      const cadence = Math.sin(raw * Math.PI * 10) * 0.008 * (1 - raw)
+      const p = Math.min(1, Math.max(0, eased + cadence))
       setProgress(p)
 
       // Soft audio feedback during paper feed
-      if (elapsed - lastBuzz > 170 && p < 0.98) {
+      if (elapsed - lastBuzz > 175 && raw < 0.96) {
         playBuzzSound()
         lastBuzz = elapsed
       }
 
-      if (p < 1) {
+      if (raw < 1) {
         rafId = requestAnimationFrame(step)
       } else {
+        setProgress(1)
         setIsPrinting(false)
         setIsDone(true)
         playChimeSound()
@@ -203,12 +217,6 @@ export default function PrintModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Decorative corner stars matching video reference */}
-        <span className="absolute top-2.5 left-3 text-pink-300 text-xs pointer-events-none select-none">✦</span>
-        <span className="absolute top-3.5 left-7 text-amber-300 text-[10px] pointer-events-none select-none">⋆</span>
-        <span className="absolute top-2.5 right-11 text-pink-300 text-xs pointer-events-none select-none">✦</span>
-        <span className="absolute top-3.5 right-14 text-amber-300 text-[10px] pointer-events-none select-none">✧</span>
-
         {/* ── 1. Top Bar / Modal Title ── */}
         <div className="w-full flex items-center justify-between pt-3 pb-2 px-4 border-b-2 border-ink/15 z-20 shrink-0">
           <div className="flex items-center gap-1.5">
@@ -231,7 +239,7 @@ export default function PrintModal({
         </div>
 
         {/* ── 2. Metallic Photobooth Printer Slot Bar ── */}
-        <div className="w-full px-3 pt-2 pb-1.5 flex flex-col items-center z-20 bg-white/60 backdrop-blur-[2px] shrink-0">
+        <div className="w-full px-3 pt-2 pb-1 flex flex-col items-center z-20 bg-white/75 backdrop-blur-[2px] shrink-0">
           {/* Status Indicator */}
           <div className="w-full flex items-center justify-between px-2 pb-1 text-[11px] font-bangers tracking-wider">
             <span className="flex items-center gap-1.5 text-ink">
@@ -239,14 +247,14 @@ export default function PrintModal({
                 className={`w-2.5 h-2.5 rounded-full transition-colors ${
                   isPrinting
                     ? 'bg-amber-400 animate-pulse ring-2 ring-amber-300/60'
-                    : 'bg-emerald-500 animate-bounce ring-2 ring-emerald-300/60'
+                    : 'bg-emerald-500 ring-2 ring-emerald-300/60'
                 }`}
               />
               {isPrinting ? 'PRINTING STRIP...' : 'PRINT COMPLETE! ♡'}
             </span>
 
             <span className="font-caveat text-xs text-ink3 font-bold">
-              {isPrinting ? 'authentic thermal feed ✦' : 'ready to save & share ✦'}
+              {isPrinting ? 'feeding photo paper ✦' : 'ready to save & share ✦'}
             </span>
           </div>
 
@@ -263,8 +271,18 @@ export default function PrintModal({
             </div>
 
             {/* Recessed Dark Aperture Slit (Paper emerges from here!) */}
-            <div className="relative flex-1 mx-3 h-2 bg-[#0c0c0c] rounded-full border border-zinc-800 shadow-inner flex items-center justify-center overflow-hidden">
-              <div className="w-1/2 h-0.5 bg-zinc-700/80 rounded-full" />
+            <div className="relative flex-1 mx-3 h-2.5 bg-[#0c0c0c] rounded-full border border-zinc-800 shadow-inner flex items-center overflow-hidden">
+              {isPrinting ? (
+                <div
+                  className="h-full rounded-full transition-all duration-75"
+                  style={{
+                    width: `${Math.round(progress * 100)}%`,
+                    background: 'linear-gradient(90deg, #f59e0b, #fb7185)',
+                  }}
+                />
+              ) : (
+                <div className="w-full h-0.5 bg-zinc-800/90 rounded-full" />
+              )}
             </div>
 
             {/* Right Screw / Rivet */}
@@ -274,11 +292,19 @@ export default function PrintModal({
           </div>
         </div>
 
-        {/* ── 3. Strip Chamber Viewport (Clipped at the slot, auto-scaled to fit viewport) ── */}
+        {/* ── 3. Strip Chamber Viewport (Emerges directly from slot lip) ── */}
         <div
           ref={chamberRef}
-          className="print-chamber relative w-full flex-1 flex flex-col items-center justify-start overflow-hidden px-3 pt-0.5"
+          className="print-chamber relative w-full flex-1 flex flex-col items-center justify-start overflow-hidden px-3 pt-0"
         >
+          {/* Recessed slot lip shadow so paper looks like it feeds out of the slot */}
+          <div
+            className="absolute top-0 inset-x-0 h-5 pointer-events-none z-20"
+            style={{
+              background: 'linear-gradient(to bottom, rgba(0,0,0,0.28), rgba(0,0,0,0.06) 55%, transparent)',
+            }}
+          />
+
           {/* Subtle paper guide lines in background */}
           <div
             className="absolute inset-0 opacity-10 pointer-events-none"
@@ -291,19 +317,18 @@ export default function PrintModal({
           {/* Smooth Emerging Strip Container */}
           <div
             style={{
-              transform: `translate3d(0, ${(-1 + progress) * 100}%, 0)`,
+              transform: isDone
+                ? 'translate3d(0, 8px, 0)'
+                : `translate3d(0, ${(-1 + progress) * 100}%, 0)`,
               transformOrigin: 'top center',
-              transition: isPrinting ? 'none' : 'transform 0.25s ease-out',
+              transition: isPrinting ? 'none' : 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)',
               willChange: 'transform',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
             }}
           >
-            {/* Serrated edge indicator at slot */}
-            <div className="w-full h-1 border-t-2 border-dashed border-zinc-400/80 mb-0.5 opacity-60" />
-
-            {/* Scaled Strip Component Container with exact visual box sizing */}
+            {/* Scaled Strip Component Container with exact measured visual box sizing */}
             <div
               style={{
                 width: naturalWidth * computedScale,
@@ -312,13 +337,17 @@ export default function PrintModal({
               }}
             >
               <div
+                ref={stripInnerRef}
                 style={{
                   width: `${naturalWidth}px`,
                   transform: `scale(${computedScale})`,
                   transformOrigin: 'top left',
-                  boxShadow: '0 8px 24px -4px rgba(0,0,0,0.25), 0 2px 6px -1px rgba(0,0,0,0.15)',
+                  boxShadow: isDone
+                    ? '0 10px 26px -4px rgba(0,0,0,0.26), 0 2px 6px -1px rgba(0,0,0,0.16)'
+                    : '0 4px 12px rgba(0,0,0,0.18)',
                   borderRadius: '4px',
                   overflow: 'hidden',
+                  transition: 'box-shadow 0.3s ease',
                 }}
               >
                 <Strip {...stripProps} />

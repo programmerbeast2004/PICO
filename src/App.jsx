@@ -30,6 +30,28 @@ function Background({ page, bw }) {
     )
   }
 
+  if (page === 'developer') {
+    return (
+      <div
+        className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
+        style={{ filter: bw ? 'grayscale(1) contrast(1.15)' : 'none' }}
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.02]"
+          style={{ backgroundImage: 'url(/dev-bg.jpg)' }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(250,248,243,0.42) 0%, rgba(250,248,243,0.28) 55%, rgba(250,248,243,0.48) 100%)',
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div
       className="fixed inset-0 -z-10"

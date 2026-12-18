@@ -195,6 +195,87 @@ function applyBWFilterToCanvas(canvas) {
  * Zero DOM cloning distortion, zero fractional scaling blur, 100% locked 4:3 photo aspect,
  * razor-sharp vector borders/frames, and print-ready crispness at any zoom level.
  */
+function drawPixelQCanvas(ctx, x, y, px, color = '#e11d48') {
+  const rows = [
+    [1, 1, 1],
+    [1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1],
+    [1, 0, 1, 0, 1],
+    [1, 1, 0, 1, 0],
+    [0, 1, 1, 0, 1],
+  ]
+  ctx.fillStyle = color
+  const coords = [
+    [1, 0, 3, 1],
+    [0, 1, 1, 4],
+    [4, 1, 1, 4],
+    [2, 4, 1, 1],
+    [1, 5, 2, 1],
+    [3, 5, 1, 1],
+    [4, 6, 1, 1],
+  ]
+  for (const [cx, cy, cw, ch] of coords) {
+    ctx.fillRect(x + cx * px, y + cy * px, cw * px, ch * px)
+  }
+  void rows
+}
+
+function drawPixelHeartCanvas(ctx, x, y, px, color = '#e11d48', outlined = false) {
+  if (outlined) {
+    const outlineRows = [
+      '011000110',
+      '111101111',
+      '111111111',
+      '111111111',
+      '011111110',
+      '001111100',
+      '000111000',
+      '000010000',
+    ]
+    ctx.fillStyle = '#111111'
+    outlineRows.forEach((row, ry) => {
+      for (let rx = 0; rx < row.length; rx++) {
+        if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
+      }
+    })
+    const fillRows = [
+      '000000000',
+      '011000110',
+      '011111110',
+      '011111110',
+      '001111100',
+      '000111000',
+      '000010000',
+      '000000000',
+    ]
+    ctx.fillStyle = color
+    fillRows.forEach((row, ry) => {
+      for (let rx = 0; rx < row.length; rx++) {
+        if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
+      }
+    })
+    ctx.fillStyle = '#fca5a5'
+    ctx.fillRect(x + 2 * px, y + 2 * px, px, px)
+    return
+  }
+
+  const rows = [
+    '0110110',
+    '1111111',
+    '1111111',
+    '0111110',
+    '0011100',
+    '0001000',
+  ]
+  ctx.fillStyle = color
+  rows.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      if (row[rx] === '1') ctx.fillRect(x + rx * px, y + ry * px, px, px)
+    }
+  })
+}
+
 export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = {}) {
   if (document.fonts?.ready) {
     try {
@@ -219,12 +300,148 @@ export async function renderStripToCanvas(stripProps, { scale = 6, refWidth } = 
     radius = 0,
     stickers = [],
     bw = false,
+    template = 'none',
   } = stripProps || {}
 
   const isGrid = layout === 'grid'
   const baseW = isGrid ? 285 : 205
   const displayCount = Math.min(slotCount, 4)
   const activePhotos = photos.slice(0, displayCount)
+
+  if (template === 'queen-hearts') {
+    const outerPad = 18
+    const innerPad = 5
+    const qGap = 7
+    const cols = isGrid ? 2 : 1
+    const rows = isGrid ? Math.ceil(displayCount / 2) : displayCount
+    const frameW = baseW - outerPad * 2
+    const innerTrackW = frameW - innerPad * 2
+    const slotW = isGrid ? (innerTrackW - qGap) / 2 : innerTrackW
+    const slotH = slotW * 0.75
+    const frameH = innerPad * 2 + rows * slotH + Math.max(0, rows - 1) * qGap
+    const totalLogicalH = outerPad * 2 + frameH
+
+    const safeMaxScale = Math.max(4, Math.floor(3960 / Math.max(baseW, totalLogicalH)))
+    const renderScale = Math.min(8, Math.max(scale, safeMaxScale))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(baseW * renderScale)
+    canvas.height = Math.round(totalLogicalH * renderScale)
+    const ctx = canvas.getContext('2d')
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+
+    const loadedImgs = await Promise.all(
+      activePhotos.map((p) => (p?.url ? loadImage(p.url).catch(() => null) : null))
+    )
+
+    ctx.save()
+    ctx.scale(renderScale, renderScale)
+
+    // Outer white playing card
+    roundedRectPath(ctx, 0, 0, baseW, totalLogicalH, 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+    ctx.strokeStyle = '#e2dfd9'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    // Crimson playing-card frame
+    roundedRectPath(ctx, outerPad, outerPad, frameW, frameH, 10)
+    ctx.strokeStyle = '#e11d48'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    // Photo slots
+    for (let i = 0; i < displayCount; i++) {
+      const col = isGrid ? i % cols : 0
+      const row = isGrid ? Math.floor(i / cols) : i
+      const sx = outerPad + innerPad + col * (slotW + qGap)
+      const sy = outerPad + innerPad + row * (slotH + qGap)
+
+      ctx.save()
+      roundedRectPath(ctx, sx, sy, slotW, slotH, 7)
+      ctx.clip()
+      ctx.fillStyle = '#f4f1ec'
+      ctx.fillRect(sx, sy, slotW, slotH)
+      const img = loadedImgs[i]
+      if (img) {
+        drawImageCover(ctx, img, sx, sy, slotW, slotH)
+      }
+      ctx.restore()
+
+      ctx.strokeStyle = '#e11d48'
+      ctx.lineWidth = 1.25
+      roundedRectPath(ctx, sx, sy, slotW, slotH, 7)
+      ctx.stroke()
+    }
+
+    // Top-left & Bottom-right corner masks + Pixel Q ♥
+    const drawCornerIndex = (cx, cy, rotated) => {
+      ctx.save()
+      if (rotated) {
+        ctx.translate(cx, cy)
+        ctx.rotate(Math.PI)
+        ctx.translate(-cx, -cy)
+      }
+      ctx.fillStyle = '#ffffff'
+      roundedRectPath(ctx, cx - 10, cy - 11, 20, 31, 4)
+      ctx.fill()
+      drawPixelQCanvas(ctx, cx - 6.5, cy - 8, 2.5, '#e11d48')
+      drawPixelHeartCanvas(ctx, cx - 6, cy + 10.5, 1.7, '#e11d48', false)
+      ctx.restore()
+    }
+    drawCornerIndex(outerPad, outerPad, false)
+    drawCornerIndex(outerPad + frameW, outerPad + frameH, true)
+
+    // 3 Pixel Hearts divider
+    const dividerAfterIdx = displayCount >= 4 ? 1 : 0
+    const heartsY = displayCount === 1
+      ? outerPad + frameH - 6
+      : isGrid
+        ? outerPad + frameH / 2 - 6
+        : outerPad + ((dividerAfterIdx + 1) / displayCount) * frameH - 6
+    const heartPx = 1.55
+    const heartW = 9 * heartPx
+    const heartGap = 3
+    const totalHeartsW = heartW * 3 + heartGap * 2
+    const startHX = baseW / 2 - totalHeartsW / 2
+
+    if (displayCount === 1 || isGrid) {
+      ctx.fillStyle = '#ffffff'
+      roundedRectPath(ctx, startHX - 5, heartsY - 2, totalHeartsW + 10, 8 * heartPx + 4, 6)
+      ctx.fill()
+    }
+    for (let h = 0; h < 3; h++) {
+      drawPixelHeartCanvas(ctx, startHX + h * (heartW + heartGap), heartsY, heartPx, '#ef4444', true)
+    }
+
+    // Stickers
+    const domW = refWidth || baseW
+    const posScale = baseW / domW
+    for (const s of stickers) {
+      if (!s || !s.emoji) continue
+      const sx = (s.x || 0) * posScale
+      const sy = (s.y || 0) * posScale
+      const fontPx = (s.size || 2) * 16 * posScale
+      ctx.save()
+      ctx.font = `${fontPx}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+      ctx.textBaseline = 'top'
+      ctx.textAlign = 'left'
+      const metrics = ctx.measureText(s.emoji)
+      const ew = metrics.width || fontPx
+      const eh = fontPx
+      ctx.translate(sx + ew / 2, sy + eh / 2)
+      ctx.rotate(((s.rotate || 0) * Math.PI) / 180)
+      ctx.fillText(s.emoji, -ew / 2, -eh / 2)
+      ctx.restore()
+    }
+
+    ctx.restore()
+    if (bw) {
+      applyBWFilterToCanvas(canvas)
+    }
+    return canvas
+  }
   const darkBg = bgColor === '#111111'
   const outerBorder = 3
   const fm = getFrameMetrics(frame)

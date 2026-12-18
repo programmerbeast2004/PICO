@@ -21,7 +21,7 @@ const ROUTE_SEO = {
   },
   developer: {
     path: '/developer',
-    title: 'Developer & Story — About PICO ✦ by Apoorv Mehrotra',
+    title: 'About PICO — Story & Creator ✦ by Apoorv Mehrotra',
     description:
       'Read the story and idea behind PICO Photobooth Studio, built by Apoorv Mehrotra. Crafted for playful, private in-browser memories with zero sign-up.',
   },

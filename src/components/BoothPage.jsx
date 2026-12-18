@@ -152,53 +152,17 @@ function CountdownOverlay({ count, msg }) {
 }
 
 /* ── Cool Double-Bordered Shoot button ── */
-function ShootBtn({ label, onClick, disabled, secondary }) {
+function ShootBtn({ icon, label, onClick, disabled, className = '' }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={() => { if (!disabled) onClick() }}
-      className={`pico-btn pico-btn-lg flex-1 !py-3 !px-3 !text-xs sm:!text-sm ${secondary ? 'pico-btn-secondary' : ''}`}
+      className={`pico-btn pico-btn-lg flex-1 !bg-[#000000] !py-2.5 !px-3 !text-xs sm:!text-[13px] ${className}`}
     >
+      {icon}
       <span>{label}</span>
     </button>
-  )
-}
-
-/* ── Upload zone ── */
-function UploadZone({ onUpload, disabled }) {
-  const fileRef = useRef(null)
-  const [drag, setDrag] = useState(false)
-  return (
-    <div
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled}
-      aria-label="Upload your own photos — drag or click"
-      className={`upload-zone w-full text-center py-2 px-4 ${drag ? 'drag-over' : ''} ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
-      onClick={() => !disabled && fileRef.current?.click()}
-      onKeyDown={(e) => {
-        if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault()
-          fileRef.current?.click()
-        }
-      }}
-      onDragOver={(e) => {
-        if (e.cancelable) e.preventDefault()
-        setDrag(true)
-      }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={e => { e.preventDefault(); setDrag(false); if (!disabled) onUpload(e.dataTransfer.files) }}
-    >
-      <input
-        ref={fileRef} type="file" accept="image/*" multiple
-        style={{ display: 'none' }}
-        onChange={e => onUpload(e.target.files)}
-      />
-      <div className="font-caveat text-sm text-ink3 pointer-events-none">
-        {drag ? '✦ Drop here! ♡' : '⬆ Upload your own photos — drag or click'}
-      </div>
-    </div>
   )
 }
 
@@ -369,44 +333,80 @@ export default function BoothPage({ navigate, bw }) {
     setShooting(false)
   }, [shooting, ready, photos.length, delay, doCountdown, captureFrame, filter, setPhotos])
 
-  const handleUpload = (files) => {
-    if (!files?.length) return
-    Array.from(files).slice(0, 4 - photos.length).forEach(file => {
-      const reader = new FileReader()
-      reader.onload = e => {
-        const img = new Image()
-        img.onload = () => {
-          // Center-crop any uploaded image to exactly 4:3 up to 3200x2400 in lossless PNG
-          const targetAspect = 4 / 3
-          const imgAspect = img.width / img.height
-          let sx = 0, sy = 0, sw = img.width, sh = img.height
-          if (imgAspect > targetAspect) {
-            sw = img.height * targetAspect
-            sx = (img.width - sw) / 2
-          } else {
-            sh = img.width / targetAspect
-            sy = (img.height - sh) / 2
-          }
-          const outW = Math.min(3200, Math.max(1440, Math.round(sw)))
-          const outH = Math.round(outW * 0.75)
-          const c = document.createElement('canvas')
-          c.width = outW
-          c.height = outH
-          const ctx = c.getContext('2d')
-          ctx.imageSmoothingEnabled = true
-          ctx.imageSmoothingQuality = 'high'
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH)
-          const croppedUrl = c.toDataURL('image/png')
-          setPhotos(p => p.length < 4 ? [...p, { url: croppedUrl, filter: 'pf-none', label: 'Uploaded' }] : p)
-        }
-        img.src = e.target.result
+  const uploadInputRef = useRef(null)
+  const [dragOverFrame, setDragOverFrame] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadNotice, setUploadNotice] = useState('')
+
+  const showUploadNotice = (msg) => {
+    setUploadNotice(msg)
+    setTimeout(() => setUploadNotice(prev => (prev === msg ? '' : prev)), 3200)
+  }
+
+  const handleUpload = async (files) => {
+    if (!files?.length || uploading) return
+    const remaining = Math.max(0, 4 - photos.length)
+    if (remaining <= 0) {
+      showUploadNotice('Max 4 photos reached (4/4) — remove one to upload more ♡')
+      return
+    }
+    const allImageFiles = Array.from(files).filter(f => !f.type || f.type.startsWith('image/'))
+    if (!allImageFiles.length) return
+    const imageFiles = allImageFiles.slice(0, remaining)
+    const wasCapped = allImageFiles.length > remaining
+
+    setUploading(true)
+    const processed = await Promise.all(
+      imageFiles.map(
+        file =>
+          new Promise(resolve => {
+            const reader = new FileReader()
+            reader.onload = e => {
+              const img = new Image()
+              img.onload = () => {
+                // Center-crop any uploaded image to exactly 4:3 up to 3200x2400 in lossless PNG
+                const targetAspect = 4 / 3
+                const imgAspect = img.width / img.height
+                let sx = 0, sy = 0, sw = img.width, sh = img.height
+                if (imgAspect > targetAspect) {
+                  sw = img.height * targetAspect
+                  sx = (img.width - sw) / 2
+                } else {
+                  sh = img.width / targetAspect
+                  sy = (img.height - sh) / 2
+                }
+                const outW = Math.min(3200, Math.max(1440, Math.round(sw)))
+                const outH = Math.round(outW * 0.75)
+                const c = document.createElement('canvas')
+                c.width = outW
+                c.height = outH
+                const ctx = c.getContext('2d')
+                ctx.imageSmoothingEnabled = true
+                ctx.imageSmoothingQuality = 'high'
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH)
+                resolve({ url: c.toDataURL('image/png'), filter: 'pf-none', label: 'Uploaded' })
+              }
+              img.onerror = () => resolve(null)
+              img.src = e.target.result
+            }
+            reader.onerror = () => resolve(null)
+            reader.readAsDataURL(file)
+          })
+      )
+    )
+
+    const valid = processed.filter(Boolean)
+    if (valid.length > 0) {
+      setPhotos(p => [...p, ...valid].slice(0, 4))
+      if (wasCapped) {
+        showUploadNotice(`Max 4 photos — added ${valid.length} to fill remaining ${remaining === 1 ? 'slot' : 'slots'} ♡`)
       }
-      reader.readAsDataURL(file)
-    })
+    }
+    setUploading(false)
   }
 
   return (
-    <main className="max-w-[1340px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5" style={{ filter: globalFilter }}>
+    <main className="max-w-[1340px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 lg:min-h-[calc(100dvh-76px)] flex flex-col justify-center" style={{ filter: globalFilter }}>
       {/* SVG Live Sharpness Convolution Filters */}
       <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
         <defs>
@@ -443,12 +443,24 @@ export default function BoothPage({ navigate, bw }) {
               boxSizing: 'border-box',
             }}
           >
-            {/* Live Camera Viewport (True 4:3 Photobooth Ratio — Concentric Corners) */}
+            {/* Live Camera Viewport (True 4:3 Photobooth Ratio — Concentric Corners + Drag-Drop Upload) */}
             <div
               className="relative w-full overflow-hidden bg-[#111] border-[2.5px] border-ink"
               style={{
                 borderRadius: 12,
                 aspectRatio: '4/3',
+              }}
+              onDragOver={(e) => {
+                if (photos.length < 4) {
+                  e.preventDefault()
+                  setDragOverFrame(true)
+                }
+              }}
+              onDragLeave={() => setDragOverFrame(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragOverFrame(false)
+                if (photos.length < 4) handleUpload(e.dataTransfer.files)
               }}
             >
               {!error && (
@@ -575,14 +587,34 @@ export default function BoothPage({ navigate, bw }) {
                 </button>
               )}
 
-              {/* Camera error */}
+              {/* Drag-and-drop overlay when dragging photos onto the camera frame */}
+              {dragOverFrame && (
+                <div className="absolute inset-0 z-40 bg-ink/75 backdrop-blur-xs flex flex-col items-center justify-center gap-2 border-4 border-dashed border-white rounded-[10px] pointer-events-none">
+                  <span className="font-bangers text-2xl tracking-widest text-white">DROP TO ADD PHOTO</span>
+                  <span className="font-caveat text-sm text-white/85">auto-cropped to 4:3 ♡</span>
+                </div>
+              )}
+
+              {/* Camera error (graceful Upload fallback) */}
               {error && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#111]">
-                  <div className="animate-float"><Bunny size={96} /></div>
-                  <div className="font-caveat text-center text-[#ccc] px-6 text-xl">
-                    Camera access needed!<br />
-                    <span className="text-base text-[#888]">Allow it in browser settings ♡</span>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#111] px-6 text-center">
+                  <div className="animate-float"><Bunny size={82} /></div>
+                  <div className="font-caveat text-[#ddd] text-lg leading-snug">
+                    Camera access needed — or upload your own photos!
                   </div>
+                  <button
+                    type="button"
+                    disabled={photos.length >= 4}
+                    onClick={() => uploadInputRef.current?.click()}
+                    className="pico-btn pico-btn-sm is-active"
+                  >
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                    <span>UPLOAD PHOTOS ({photos.length}/4)</span>
+                  </button>
                 </div>
               )}
 
@@ -735,30 +767,75 @@ export default function BoothPage({ navigate, bw }) {
             </div>
           </div>
 
-          {/* Shoot buttons */}
-          <div className="booth-shoot-row flex gap-2.5 w-full">
+          {/* Hidden multi-file input for graceful upload */}
+          <input
+            ref={uploadInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              handleUpload(e.target.files)
+              e.target.value = ''
+            }}
+          />
+
+          {/* Compact Single-Row Shoot & Upload Action Bar (Dark Black, Crisp SVG Icons) */}
+          <div className="booth-shoot-row flex gap-2 w-full">
             <ShootBtn
-              label="📸 SNAP ONE"
+              icon={
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+              }
+              label="SNAP ONE"
               disabled={shooting || switching || !ready || photos.length >= 4}
               onClick={snapOne}
-              secondary={false}
             />
             <ShootBtn
-              label={photos.length === 0 ? "🎞 SNAP ALL 4" : `🎞 SNAP ALL (${4 - photos.length})`}
+              icon={
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="2" width="20" height="20" rx="2" />
+                  <line x1="7" y1="2" x2="7" y2="22" />
+                  <line x1="17" y1="2" x2="17" y2="22" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                </svg>
+              }
+              label={photos.length === 0 ? 'SNAP ALL 4' : `SNAP ALL (${4 - photos.length})`}
               disabled={shooting || switching || !ready || photos.length >= 4}
               onClick={snapAll}
-              secondary={true}
             />
+            <button
+              type="button"
+              disabled={shooting || uploading || photos.length >= 4}
+              onClick={() => uploadInputRef.current?.click()}
+              title={photos.length >= 4 ? 'Maximum 4 photos reached' : `Upload up to ${4 - photos.length} photo${4 - photos.length === 1 ? '' : 's'}`}
+              className="pico-btn pico-btn-lg !bg-[#000000] shrink-0 !py-2.5 !px-3.5 !text-xs sm:!text-[13px]"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>
+                {uploading
+                  ? 'ADDING...'
+                  : photos.length >= 4
+                    ? 'MAX (4/4)'
+                    : `UPLOAD (${4 - photos.length})`}
+              </span>
+            </button>
           </div>
 
-          {/* Compact Upload + Instant Tip */}
-          <div className="w-full flex flex-col gap-1.5">
-            <UploadZone onUpload={handleUpload} disabled={photos.length >= 4} />
-            <div className="font-caveat text-[11.5px] text-ink3 text-center w-full leading-tight">
-              {delay === 0
-                ? '✦ Instant mode — shots snap immediately without countdown ♡'
-                : `✦ Countdown timer set to ${delay}s before each shot ♡`}
-            </div>
+          <div className="font-caveat text-[11.5px] text-ink3 text-center w-full leading-none">
+            {uploadNotice ? (
+              <span className="font-bold text-ink">{uploadNotice}</span>
+            ) : delay === 0 ? (
+              '✦ Instant mode · or drag photos onto the frame ♡'
+            ) : (
+              `✦ ${delay}s timer · or drag photos onto the frame ♡`
+            )}
           </div>
         </div>
 

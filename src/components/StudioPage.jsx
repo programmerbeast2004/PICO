@@ -2,101 +2,40 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { usePhotos } from '../hooks/usePhotos.js'
 import {
-  FRAMES, BG_OPTIONS, STICKERS,
-  HEADER_BG_COLORS, HEADER_TEXT_COLORS, DATE_STR,
+  FRAMES, BG_OPTIONS, DATE_STR,
 } from '../utils/constants.js'
-import { PillBtn, ComicCard, TextInput, SliderRow } from './UI.jsx'
+import { loadOfficialEmojis } from '../utils/emojiApi.js'
+import { PillBtn, ComicCard, SliderRow } from './UI.jsx'
 import Strip from './Strip.jsx'
 import Bunny from './Bunny.jsx'
 import PrintModal from './PrintModal.jsx'
 import { exportStripBlob } from '../utils/exportStrip.js'
 
-const CAROUSEL_COLORS = [
-  '#111111', '#ffffff', '#faf8f3', '#fdeef4', '#f9a8d4', '#e11d48',
-  '#fb7185', '#fed7aa', '#fef3c7', '#f59e0b', '#bbf7d0', '#a7f3d0',
-  '#dbeafe', '#60a5fa', '#e9d5ff', '#5c4033', '#7f1d1d', '#1e3a8a',
-]
-
-function ColorCarouselRow({ label, value, onChange, presets }) {
-  const trackRef = useRef(null)
-  const colors = Array.from(new Set([...(presets || []), ...CAROUSEL_COLORS]))
-
-  const scrollTrack = (dir) => {
-    trackRef.current?.scrollBy({ left: dir * 130, behavior: 'smooth' })
-  }
-
+function RainbowColorBtn({ label, value, onChange, title }) {
   return (
-    <div className="flex items-center gap-2 w-full">
-      <span className="w-[74px] sm:w-[82px] shrink-0 font-bangers text-[11px] sm:text-xs tracking-wider text-ink leading-none">
+    <label title={title} className="inline-flex items-center gap-1 cursor-pointer group">
+      <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink3 group-hover:text-ink transition-colors">
         {label}
       </span>
-
-      <div className="flex-1 min-w-0 flex items-center gap-1 bg-white border-2 border-ink rounded-md px-1 py-0.5">
-        <button
-          type="button"
-          onClick={() => scrollTrack(-1)}
-          aria-label={`Scroll ${label} colors left`}
-          className="w-5 h-6 shrink-0 rounded bg-paper2 hover:bg-paper3 font-extrabold text-xs leading-none flex items-center justify-center cursor-pointer transition-colors"
-        >
-          ‹
-        </button>
-
-        <div
-          ref={trackRef}
-          className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto py-0.5 px-1 scroll-smooth"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {colors.map((c) => {
-            const active = value?.toLowerCase() === c.toLowerCase()
-            return (
-              <button
-                type="button"
-                key={c}
-                onClick={() => onChange(c)}
-                aria-label={`Select ${label} color ${c}`}
-                title={c}
-                className="shrink-0 cursor-pointer box-border transition-transform duration-150 hover:scale-110 active:scale-95"
-                style={{
-                  width: 20,
-                  height: 20,
-                  background: c,
-                  border: active ? '2.5px solid #111111' : '1.5px solid rgba(17,17,17,0.28)',
-                  borderRadius: 5,
-                  boxShadow: active ? '0 0 0 1.5px #ffffff, 0 0 0 3px #111111' : 'none',
-                }}
-              />
-            )
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => scrollTrack(1)}
-          aria-label={`Scroll ${label} colors right`}
-          className="w-5 h-6 shrink-0 rounded bg-paper2 hover:bg-paper3 font-extrabold text-xs leading-none flex items-center justify-center cursor-pointer transition-colors"
-        >
-          ›
-        </button>
-      </div>
-
-      {/* Custom Color Picker */}
-      <label
-        title={`Pick custom ${label} color`}
-        className="w-7 h-7 shrink-0 border-2 border-ink rounded-md cursor-pointer flex items-center justify-center overflow-hidden relative transition-transform duration-150 hover:scale-105"
+      <span
+        className="w-6 h-6 shrink-0 border-2 border-ink rounded-md flex items-center justify-center overflow-hidden relative transition-transform duration-150 group-hover:scale-105 shadow-[1.5px_1.5px_0_#111111]"
         style={{
           background: 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #3b82f6, #a855f7, #f43f5e)',
         }}
       >
         <input
           type="color"
-          value={value || '#111111'}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label={`Custom ${label} color`}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          aria-label={title}
           className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
         />
-        <span className="w-2 h-2 rounded-full bg-white border border-ink pointer-events-none" />
-      </label>
-    </div>
+        <span
+          className="w-2.5 h-2.5 rounded-full border border-ink pointer-events-none"
+          style={{ background: value }}
+        />
+      </span>
+    </label>
   )
 }
 
@@ -119,10 +58,30 @@ export default function StudioPage({ navigate, bw }) {
   const [stickers, setStickers] = useState([])
   const [activeSticker, setActive] = useState(null)
   const [activeTab, setActiveTab] = useState('layout') // 'layout' | 'text' | 'style' | 'stickers'
+  const [stickerCategory, setStickerCategory] = useState('cute')
+  const [hoveredCat, setHoveredCat] = useState(null)
+  const [stickerQuery, setStickerQuery] = useState('')
+  const [emojiData, setEmojiData] = useState({ groups: [], allItems: [] })
+  const [emojisLoading, setEmojisLoading] = useState(false)
+  const emojiGridRef = useRef(null)
+  const emojiBoxRef = useRef(null)
+
+  useEffect(() => {
+    if (activeTab !== 'stickers' || emojiData.groups.length > 0) return
+    let active = true
+    setEmojisLoading(true)
+    loadOfficialEmojis().then(data => {
+      if (!active) return
+      setEmojiData(data)
+      setEmojisLoading(false)
+    })
+    return () => { active = false }
+  }, [activeTab, emojiData.groups.length])
   const [downloading, setDownloading] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [showScrollTop, setShowScrollTop] = useState(false)
+  const [template, setTemplate] = useState('none')
   const [previewDims, setPreviewDims] = useState({ w: 250, h: 420, scale: 1 })
 
   useEffect(() => {
@@ -179,7 +138,7 @@ export default function StudioPage({ navigate, bw }) {
       window.removeEventListener('resize', updatePreviewScale)
       ro?.disconnect()
     }
-  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, frame])
+  }, [baseStripW, layout, slotCount, photos.length, padding, spacing, radius, topText, botText, dateText, frame, template])
 
   /* ── Sticker helpers ── */
   const addSticker = (emoji) => {
@@ -269,6 +228,7 @@ export default function StudioPage({ navigate, bw }) {
     radius,
     stickers,
     bw,
+    template,
   }
 
   /* ── Crystal-Clear High-DPI Lossless PNG Download & Share ── */
@@ -386,6 +346,7 @@ export default function StudioPage({ navigate, bw }) {
                 photos={photos}
                 slotCount={slotCount}
                 layout={layout}
+                template={template}
                 topText={topText}
                 botText={botText}
                 dateText={dateText}
@@ -431,13 +392,13 @@ export default function StudioPage({ navigate, bw }) {
           <div
             role="tablist"
             aria-label="Strip editing categories"
-            className="flex flex-wrap sm:grid sm:grid-cols-5 gap-1.5 sm:gap-2"
+            className="flex flex-wrap sm:grid sm:grid-cols-5 gap-2"
           >
             {[
               { id: 'layout', label: 'Layout' },
               { id: 'text', label: 'Text' },
               { id: 'style', label: 'Style' },
-              { id: 'stickers', label: 'Stickers' },
+              { id: 'stickers', label: 'Emojis' },
               { id: 'template', label: 'Templates' },
             ].map((tab) => (
               <button
@@ -446,7 +407,7 @@ export default function StudioPage({ navigate, bw }) {
                 type="button"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`pico-btn pico-btn-sm flex-1 min-w-[72px] sm:w-full !px-1.5 sm:!px-2.5 sm:!min-h-[46px] !text-[10px] sm:!text-[12.5px] !tracking-[0.2px] sm:!tracking-[0.8px] ${activeTab === tab.id ? 'is-active' : ''
+                className={`pico-btn pico-btn-sm flex-1 basis-[calc(33.333%-6px)] sm:basis-auto min-w-[96px] sm:min-w-0 sm:w-full !px-3 sm:!px-2.5 sm:!min-h-[44px] !text-[10.5px] sm:!text-[11px] lg:!text-[12px] !tracking-[0.3px] sm:!tracking-[0.5px] ${activeTab === tab.id ? 'is-active' : ''
                   }`}
               >
                 <span>{tab.label}</span>
@@ -463,16 +424,16 @@ export default function StudioPage({ navigate, bw }) {
                     📐 FORMAT & SLOTS
                   </div>
                   <div className="grid grid-cols-2 gap-2.5 mb-3">
-                    <PillBtn active={layout === 'strip'} onClick={() => setLayout('strip')} className="w-full sm:!min-h-[46px] !px-2 sm:!text-[13px] !text-[10.5px]">
+                    <PillBtn active={layout === 'strip'} onClick={() => setLayout('strip')} className="w-full sm:!min-h-[46px] !px-3 sm:!text-[13px] !text-[10.5px]">
                       🎞️ Strip
                     </PillBtn>
-                    <PillBtn active={layout === 'grid'} onClick={() => setLayout('grid')} className="w-full sm:!min-h-[46px] !px-2 sm:!text-[13px] !text-[10.5px]">
+                    <PillBtn active={layout === 'grid'} onClick={() => setLayout('grid')} className="w-full sm:!min-h-[46px] !px-3 sm:!text-[13px] !text-[10.5px]">
                       🖼️ 2×2 Card
                     </PillBtn>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {[1, 2, 3, 4].map(n => (
-                      <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)} className="w-full sm:!min-h-[44px] !px-1 !text-[10px] sm:!text-[12.5px] !tracking-[0.2px] sm:!tracking-[0.6px]">
+                      <PillBtn key={n} active={slotCount === n} onClick={() => setSlotCount(n)} className="w-full sm:!min-h-[44px] !px-2 sm:!px-3 !text-[10px] sm:!text-[12px] !tracking-[0.2px] sm:!tracking-[0.6px]">
                         {n} {n === 1 ? 'Pic' : 'Pics'}
                       </PillBtn>
                     ))}
@@ -494,54 +455,195 @@ export default function StudioPage({ navigate, bw }) {
               </div>
             )}
 
-            {activeTab === 'text' && (
-              <div className="space-y-3.5 animate-fade-in">
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink">
-                  <span className="font-bangers text-sm sm:text-lg tracking-widest">✏️ STRIP TEXT &amp; COLOURS</span>
-                  <span className="font-caveat text-xs sm:text-sm text-ink3">
-                    clear any field to hide ♡
-                  </span>
-                </div>
+            {activeTab === 'text' && (() => {
+              const resolvedBotColor = botColor || (bgColor === '#111111' ? '#bbbbbb' : '#555555')
+              const headerPresets = ['PHOTO BOOTH', 'MEMORIES', 'PICO CLUB', 'GOOD TIMES']
+              const footerPresets = ['PICO ♡', 'besties', 'xoxo', 'luv u']
+              const datePresets = [DATE_STR, '2026 ♡', 'cafe day']
 
-                {/* Compact 3-Field Row — Leaving any field empty hides it automatically */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div className="[&>div]:!mb-0">
-                    <TextInput label="Top header" value={topText} onChange={setTopText} placeholder="Hidden when empty" />
-                  </div>
-                  <div className="[&>div]:!mb-0">
-                    <TextInput label="Bottom text" value={botText} onChange={setBotText} placeholder="Hidden when empty" />
-                  </div>
-                  <div className="[&>div]:!mb-0">
-                    <TextInput label="Date / caption" value={dateText} onChange={setDateText} placeholder="Hidden when empty" />
-                  </div>
-                </div>
+              const resetTextDefaults = () => {
+                setTopText('PHOTO BOOTH')
+                setBotText('PICO ♡')
+                setDateText(DATE_STR)
+                setHeaderBg('#111111')
+                setHeaderColor('#ffffff')
+                setBotColor('')
+              }
 
-                {/* Compact Comic-Bordered 3-Row Colour Carousel Bar */}
-                <div
-                  className="bg-paper border-2 border-ink rounded-lg p-2.5 sm:p-3 space-y-2"
-                  style={{ boxShadow: '3px 3px 0 #111111' }}
-                >
-                  <ColorCarouselRow
-                    label="Header Bg"
-                    value={headerBg}
-                    onChange={setHeaderBg}
-                    presets={HEADER_BG_COLORS}
-                  />
-                  <ColorCarouselRow
-                    label="Header Text"
-                    value={headerColor}
-                    onChange={setHeaderColor}
-                    presets={HEADER_TEXT_COLORS}
-                  />
-                  <ColorCarouselRow
-                    label="Footer Text"
-                    value={botColor || (bgColor === '#111111' ? '#bbbbbb' : '#555555')}
-                    onChange={setBotColor}
-                    presets={HEADER_TEXT_COLORS}
-                  />
+              return (
+                <div className="space-y-3 animate-fade-in">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink">
+                    <span className="font-bangers text-sm sm:text-lg tracking-widest">✏️ STRIP TEXT &amp; COLOURS</span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-caveat text-xs sm:text-sm text-ink3 hidden sm:inline">
+                        clear any field to hide ♡
+                      </span>
+                      <button
+                        type="button"
+                        onClick={resetTextDefaults}
+                        className="px-2 py-0.5 rounded-md border-[1.5px] border-ink bg-[#faf8f3] hover:bg-ink hover:text-white text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 1: Full-Width Top Header Bento Card */}
+                  <div
+                    className="bg-[#faf8f3] border-2 border-ink rounded-xl p-3 space-y-2"
+                    style={{ boxShadow: '3px 3px 0 #111111' }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">TOP HEADER</span>
+                      <div className="flex items-center gap-2.5">
+                        <RainbowColorBtn
+                          label="Bg"
+                          value={headerBg}
+                          onChange={setHeaderBg}
+                          title="Pick header background color"
+                        />
+                        <RainbowColorBtn
+                          label="Txt"
+                          value={headerColor}
+                          onChange={setHeaderColor}
+                          title="Pick header text color"
+                        />
+                      </div>
+                    </div>
+
+                    <input
+                      className="font-caveat border-2 border-ink w-full px-3 py-1.5 text-base bg-white rounded-lg outline-none font-bold transition-all duration-150 focus:bg-[#fdeef4]/35"
+                      value={topText}
+                      onChange={e => setTopText(e.target.value)}
+                      placeholder="Leave empty to hide top header"
+                    />
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {headerPresets.map(preset => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setTopText(preset)}
+                          className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${
+                            topText === preset
+                              ? 'bg-ink text-white border-ink'
+                              : 'bg-white text-ink3 border-ink/20 hover:border-ink hover:text-ink'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Row 2: Bottom Text & Date/Caption 2-Column Bento */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      className="bg-[#faf8f3] border-2 border-ink rounded-xl p-3 flex flex-col justify-between gap-2"
+                      style={{ boxShadow: '3px 3px 0 #111111' }}
+                    >
+                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                        <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">BOTTOM TEXT</span>
+                        <RainbowColorBtn
+                          label="Clr"
+                          value={resolvedBotColor}
+                          onChange={setBotColor}
+                          title="Pick footer text color"
+                        />
+                      </div>
+                      <input
+                        className="font-caveat border-2 border-ink w-full px-3 py-1.5 text-base bg-white rounded-lg outline-none font-bold transition-all duration-150 focus:bg-[#fdeef4]/35"
+                        value={botText}
+                        onChange={e => setBotText(e.target.value)}
+                        placeholder="Leave empty to hide"
+                      />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {footerPresets.map(preset => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setBotText(preset)}
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold tracking-wide cursor-pointer transition-colors ${
+                              botText === preset
+                                ? 'bg-ink text-white border-ink'
+                                : 'bg-white text-ink3 border-ink/20 hover:border-ink hover:text-ink'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div
+                      className="bg-[#faf8f3] border-2 border-ink rounded-xl p-3 flex flex-col justify-between gap-2"
+                      style={{ boxShadow: '3px 3px 0 #111111' }}
+                    >
+                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                        <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">DATE / CAPTION</span>
+                        <button
+                          type="button"
+                          onClick={() => setDateText(dateText ? '' : DATE_STR)}
+                          className="px-2 py-0.5 rounded-md border-[1.5px] border-ink bg-white hover:bg-ink hover:text-white text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+                        >
+                          {dateText ? 'Hide' : 'Today'}
+                        </button>
+                      </div>
+                      <input
+                        className="font-caveat border-2 border-ink w-full px-3 py-1.5 text-base bg-white rounded-lg outline-none font-bold transition-all duration-150 focus:bg-[#fdeef4]/35"
+                        value={dateText}
+                        onChange={e => setDateText(e.target.value)}
+                        placeholder="Leave empty to hide"
+                      />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {datePresets.map(preset => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setDateText(preset)}
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold tracking-wide cursor-pointer transition-colors ${
+                              dateText === preset
+                                ? 'bg-ink text-white border-ink'
+                                : 'bg-white text-ink3 border-ink/20 hover:border-ink hover:text-ink'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 3: Live Mini Contrast Preview */}
+                  <div className="bg-white border-2 border-ink rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink3 shrink-0">Header:</span>
+                      <span
+                        className="px-2.5 py-0.5 rounded border border-ink font-bangers text-xs tracking-widest truncate max-w-[160px]"
+                        style={{
+                          background: topText.trim() ? headerBg : '#f3efe5',
+                          color: topText.trim() ? headerColor : '#888888',
+                        }}
+                      >
+                        {topText.trim() || 'HIDDEN'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink3 shrink-0">Footer:</span>
+                      <span
+                        className="px-2 py-0.5 rounded border border-ink/25 font-caveat text-sm font-bold truncate max-w-[190px]"
+                        style={{
+                          background: bgColor === '#111111' ? '#111111' : '#faf8f3',
+                          color: resolvedBotColor,
+                        }}
+                      >
+                        {[botText.trim(), dateText.trim()].filter(Boolean).join(' · ') || 'Hidden'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              )
+            })()}
 
             {activeTab === 'style' && (
               <div className="space-y-4 sm:space-y-5">
@@ -597,98 +699,392 @@ export default function StudioPage({ navigate, bw }) {
               </div>
             )}
 
-            {activeTab === 'stickers' && (
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-1.5 border-b-2 border-ink">
-                  <span className="font-bangers text-sm sm:text-base tracking-widest">✨ STICKERS — TAP TO ADD</span>
-                  {stickers.length > 0 && (
+            {activeTab === 'stickers' && (() => {
+              const q = stickerQuery.trim().toLowerCase()
+              const filteredItems = q
+                ? emojiData.allItems.filter(item => item.search.includes(q)).slice(0, 140)
+                : []
+
+              const activeGroup = emojiData.groups.find(g => g.id === stickerCategory) || emojiData.groups[0]
+
+              const renderEmojiBtn = (char, key, title) => {
+                const isTextSticker = char.length > 2 && !/\p{Extended_Pictographic}/u.test(char)
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    onClick={() => addSticker(char)}
+                    title={title || char}
+                    aria-label={`Add ${title || char}`}
+                    className={`h-10 sm:h-11 w-full rounded-lg border border-ink/[0.09] bg-transparent hover:border-ink/35 hover:bg-[#fdeef4] active:scale-95 transition-all duration-100 flex items-center justify-center cursor-pointer select-none whitespace-nowrap overflow-hidden ${
+                      isTextSticker
+                        ? 'px-1.5 text-[11px] sm:text-xs font-extrabold tracking-tight text-ink'
+                        : 'text-[24px] sm:text-[26px] leading-none'
+                    }`}
+                  >
+                    {char}
+                  </button>
+                )
+              }
+
+              const categoryNavIcons = {
+                cute: <Bunny size={21} animate={false} />,
+                '0': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+                    <line x1="9" y1="9" x2="9.01" y2="9" />
+                    <line x1="15" y1="9" x2="15.01" y2="9" />
+                  </svg>
+                ),
+                '1': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+                    <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+                    <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+                    <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                  </svg>
+                ),
+                '3': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="4" r="2" />
+                    <circle cx="18" cy="8" r="2" />
+                    <circle cx="20" cy="16" r="2" />
+                    <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
+                  </svg>
+                ),
+                '4': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                    <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                    <line x1="6" y1="2" x2="6" y2="4" />
+                    <line x1="10" y1="2" x2="10" y2="4" />
+                    <line x1="14" y1="2" x2="14" y2="4" />
+                  </svg>
+                ),
+                '6': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m12 7 3.5 2.5-1.3 4.2H9.8L8.5 9.5Z" />
+                  </svg>
+                ),
+                '5': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                    <circle cx="7" cy="17" r="2" />
+                    <circle cx="17" cy="17" r="2" />
+                  </svg>
+                ),
+                '7': (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                    <path d="M9 18h6" />
+                    <path d="M10 22h4" />
+                  </svg>
+                ),
+                kaomoji: (
+                  <span className="text-[10px] font-black tracking-tighter leading-none" aria-hidden="true">
+                    ^ω^
+                  </span>
+                ),
+              }
+
+              const selectCategory = (id) => {
+                setStickerCategory(id)
+                if (emojiGridRef.current) {
+                  emojiGridRef.current.scrollTop = 0
+                }
+              }
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between pb-1.5 border-b-2 border-ink">
+                    <span className="font-bangers text-sm sm:text-lg tracking-widest">✨ EMOJIS</span>
+                    {stickers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearStickers}
+                        className="text-[10.5px] font-extrabold uppercase tracking-wider text-red-600 hover:underline cursor-pointer bg-transparent border-none p-0"
+                      >
+                        ✕ Clear ({stickers.length})
+                      </button>
+                    )}
+                  </div>
+
+                  {/* PICO Comic-Cafe Styled Emoji & Cute Sticker Box */}
+                  <div
+                    ref={emojiBoxRef}
+                    className="relative border-2 border-ink rounded-xl overflow-hidden bg-[#faf8f3]"
+                    style={{ boxShadow: '4px 4px 0 #111111' }}
+                  >
+                    {/* Search Input */}
+                    <div className="px-2.5 pt-2 pb-1.5 bg-white border-b border-ink/10">
+                      <div className="relative flex items-center bg-[#faf8f3] border-2 border-ink/25 focus-within:border-ink rounded-lg px-2.5 py-1 transition-colors">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-ink3 shrink-0 mr-2" aria-hidden="true">
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <input
+                          type="text"
+                          value={stickerQuery}
+                          onChange={e => setStickerQuery(e.target.value)}
+                          placeholder="Search emojis…"
+                          aria-label="Search emojis"
+                          className="w-full bg-transparent border-0 outline-none text-xs sm:text-[13px] font-medium text-ink placeholder:text-ink3/75"
+                        />
+                        {stickerQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setStickerQuery('')}
+                            aria-label="Clear search"
+                            className="ml-1 w-4 h-4 rounded-full bg-ink/15 hover:bg-ink hover:text-white text-[10px] font-bold flex items-center justify-center cursor-pointer shrink-0 transition-colors border-0"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Adaptive Borderless Emoji & Sticker Grid */}
+                    <div
+                      ref={emojiGridRef}
+                      className={`px-2.5 py-2 overflow-y-auto overscroll-contain bg-white transition-[height] duration-200 ${
+                        stickers.length > 0
+                          ? 'h-[clamp(115px,20dvh,175px)] sm:h-[clamp(130px,22dvh,185px)]'
+                          : 'h-[clamp(145px,26dvh,225px)] sm:h-[clamp(170px,29dvh,245px)]'
+                      }`}
+                    >
+                      {emojisLoading && emojiData.groups.length === 0 ? (
+                        <div className="h-full flex items-center justify-center font-caveat text-base text-ink3">
+                          Loading emojis… ♡
+                        </div>
+                      ) : q ? (
+                        filteredItems.length > 0 ? (
+                          <div>
+                            <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink3 mb-1.5 px-1">
+                              Results ({filteredItems.length})
+                            </div>
+                            <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5">
+                              {filteredItems.map((item, idx) =>
+                                renderEmojiBtn(item.char, `search-${idx}-${item.char}`, item.label)
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-full flex flex-col items-center justify-center text-center gap-1.5">
+                            <span className="font-caveat text-base text-ink3">No matching emojis found ♡</span>
+                            <button
+                              type="button"
+                              onClick={() => setStickerQuery('')}
+                              className="text-xs font-extrabold uppercase tracking-wider underline text-ink bg-transparent border-0 cursor-pointer"
+                            >
+                              Show all
+                            </button>
+                          </div>
+                        )
+                      ) : activeGroup ? (
+                        <div>
+                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-ink3 mb-1.5 px-1">
+                            {activeGroup.label}
+                          </div>
+                          <div className={`grid gap-1.5 ${
+                            activeGroup.id === 'kaomoji'
+                              ? 'grid-cols-2 sm:grid-cols-3'
+                              : 'grid-cols-6 sm:grid-cols-7'
+                          }`}>
+                            {activeGroup.items.map((item, idx) =>
+                              renderEmojiBtn(item.char, `${activeGroup.id}-${idx}-${item.char}`, item.label)
+                            )}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Bottom Category Icon Bar */}
+                    {!q && emojiData.groups.length > 0 && (() => {
+                      const showCatTooltip = (btnEl, label) => {
+                        const boxEl = emojiBoxRef.current
+                        if (!btnEl || !boxEl) return
+                        const btnRect = btnEl.getBoundingClientRect()
+                        const boxRect = boxEl.getBoundingClientRect()
+                        const centerPx = btnRect.left - boxRect.left + btnRect.width / 2
+                        const bottomPx = boxRect.bottom - btnRect.top + 6
+                        setHoveredCat({ label, centerPx, bottomPx })
+                      }
+
+                      return (
+                        <>
+                          {hoveredCat && (
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute z-20 -translate-x-1/2 px-2 py-0.5 rounded-md bg-ink text-white text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap shadow-[2px_2px_0_rgba(17,17,17,0.22)]"
+                              style={{
+                                left: `clamp(42px, ${hoveredCat.centerPx}px, calc(100% - 42px))`,
+                                bottom: hoveredCat.bottomPx,
+                              }}
+                            >
+                              {hoveredCat.label}
+                            </div>
+                          )}
+                          <div
+                            role="tablist"
+                            aria-label="Emoji categories"
+                            onMouseLeave={() => setHoveredCat(null)}
+                            className="flex items-center justify-center flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 px-2 py-1.5 border-t-2 border-ink bg-[#faf8f3]"
+                          >
+                            {emojiData.groups.map((cat) => {
+                              const active = (activeGroup?.id || stickerCategory) === cat.id
+                              const tip = cat.shortLabel || cat.label
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={active}
+                                  aria-label={cat.label}
+                                  title={tip}
+                                  onClick={() => selectCategory(cat.id)}
+                                  onMouseEnter={(e) => showCatTooltip(e.currentTarget, tip)}
+                                  onFocus={(e) => showCatTooltip(e.currentTarget, tip)}
+                                  onBlur={() => setHoveredCat(null)}
+                                  className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-lg flex items-center justify-center border-[1.5px] cursor-pointer transition-all ${
+                                    active
+                                      ? 'bg-ink text-white border-ink shadow-[2px_2px_0_rgba(17,17,17,0.28)]'
+                                      : 'bg-white/75 text-ink3 border-transparent hover:text-ink hover:bg-white hover:border-ink/25'
+                                  }`}
+                                >
+                                  {categoryNavIcons[cat.id]}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </>
+                      )
+                    })()}
+                  </div>
+
+                  {stickers.length > 0 ? (
+                    <div className="pt-2 border-t border-ink/15">
+                      <div className="font-caveat text-xs font-bold text-ink3 mb-1.5">
+                        Fine-tune placed stickers (drag on strip · double-click to remove):
+                      </div>
+                      <div className="flex flex-col gap-2 max-h-[135px] overflow-y-auto pr-1">
+                        {stickers.map(s => (
+                          <div
+                            key={s.id}
+                            className="flex items-center gap-2.5 p-1.5 rounded border border-ink/15"
+                            style={{ background: activeSticker === s.id ? '#fdeef4' : '#f0ece0' }}
+                          >
+                            <span className="text-lg shrink-0">{s.emoji}</span>
+                            <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-caveat text-[11px] text-ink3 shrink-0">size</span>
+                                <input
+                                  type="range" min={0.6} max={4.5} step={0.1} value={s.size}
+                                  onChange={e => updateSticker(s.id, { size: Number(e.target.value) })}
+                                  style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-caveat text-[11px] text-ink3 shrink-0">rot</span>
+                                <input
+                                  type="range" min={-180} max={180} step={1} value={s.rotate}
+                                  onChange={e => updateSticker(s.id, { rotate: Number(e.target.value) })}
+                                  style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
+                                />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Remove sticker"
+                              onClick={() => removeSticker(s.id)}
+                              className="w-6 h-6 bg-black text-white border border-black cursor-pointer text-[10px] shrink-0 flex items-center justify-center hover:bg-red-600 transition-colors"
+                              style={{ borderRadius: '0px', boxShadow: '1.5px 1.5px 0 #000' }}
+                            >✕</button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="font-caveat text-xs text-ink3 text-center">
+                      tap to add ✦ drag to place ✦ double-click to remove ♡
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
+            {activeTab === 'template' && (
+              <div className="space-y-3 animate-fade-in">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink">
+                  <span className="font-bangers text-sm sm:text-lg tracking-widest">✦ TEMPLATES</span>
+                  {template !== 'none' && (
                     <button
                       type="button"
-                      onClick={clearStickers}
-                      className="text-[10.5px] font-extrabold uppercase tracking-wider text-red-600 hover:underline cursor-pointer bg-transparent border-none p-0"
+                      onClick={() => setTemplate('none')}
+                      className="px-2 py-0.5 rounded-md border-[1.5px] border-ink bg-[#faf8f3] hover:bg-ink hover:text-white text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
                     >
-                      ✕ Clear ({stickers.length})
+                      Reset Default
                     </button>
                   )}
                 </div>
 
-                <div className="sticker-grid max-h-[34dvh] sm:max-h-[260px] overflow-y-auto pr-1 py-0.5 overscroll-contain">
-                  {STICKERS.map((s, i) => (
-                    <button
-                      type="button"
-                      key={i}
-                      onClick={() => addSticker(s)}
-                      className="border-2 border-black text-lg sm:text-xl cursor-pointer transition-all duration-120 hover:scale-110 active:scale-95 hover:bg-white flex items-center justify-center select-none min-h-[36px] sm:min-h-[42px]"
-                      style={{
-                        padding: '3px 0',
-                        background: '#f6f6f6',
-                        borderRadius: '0px',
-                        boxShadow: '2.5px 2.5px 0 #000000',
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-
-                {stickers.length > 0 ? (
-                  <div className="pt-2 border-t border-ink/15">
-                    <div className="font-caveat text-xs font-bold text-ink3 mb-1.5">
-                      Fine-tune placed stickers (drag on strip · double-click to remove):
-                    </div>
-                    <div className="flex flex-col gap-2 max-h-[135px] overflow-y-auto pr-1">
-                      {stickers.map(s => (
-                        <div
-                          key={s.id}
-                          className="flex items-center gap-2.5 p-1.5 rounded border border-ink/15"
-                          style={{ background: activeSticker === s.id ? '#fdeef4' : '#f0ece0' }}
-                        >
-                          <span className="text-lg shrink-0">{s.emoji}</span>
-                          <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-caveat text-[11px] text-ink3 shrink-0">size</span>
-                              <input
-                                type="range" min={0.6} max={4.5} step={0.1} value={s.size}
-                                onChange={e => updateSticker(s.id, { size: Number(e.target.value) })}
-                                style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-                              />
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-caveat text-[11px] text-ink3 shrink-0">rot</span>
-                              <input
-                                type="range" min={-180} max={180} step={1} value={s.rotate}
-                                onChange={e => updateSticker(s.id, { rotate: Number(e.target.value) })}
-                                style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-                              />
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label="Remove sticker"
-                            onClick={() => removeSticker(s.id)}
-                            className="w-6 h-6 bg-black text-white border border-black cursor-pointer text-[10px] shrink-0 flex items-center justify-center hover:bg-red-600 transition-colors"
-                            style={{ borderRadius: '0px', boxShadow: '1.5px 1.5px 0 #000' }}
-                          >✕</button>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {/* Default Classic Strip */}
+                  <button
+                    type="button"
+                    onClick={() => setTemplate('none')}
+                    className={`text-left rounded-xl border-2 border-ink p-2.5 cursor-pointer transition-all flex flex-col gap-2 ${
+                      template === 'none'
+                        ? 'bg-[#fdeef4] shadow-[4px_4px_0_#111111]'
+                        : 'bg-[#faf8f3] hover:bg-white shadow-[2px_2px_0_#111111]'
+                    }`}
+                  >
+                    <div className="w-full h-24 rounded-lg bg-white border border-ink/20 flex items-center justify-center p-2">
+                      <div className="w-10 h-full border-2 border-ink bg-white flex flex-col overflow-hidden">
+                        <div className="h-2.5 bg-ink" />
+                        <div className="flex-1 p-1 flex flex-col gap-1">
+                          <div className="flex-1 bg-ink/10 border border-ink/40" />
+                          <div className="flex-1 bg-ink/10 border border-ink/40" />
                         </div>
-                      ))}
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="font-caveat text-xs text-ink3 text-center">
-                    tap to add ✦ drag to place ✦ double-click to remove ♡
-                  </div>
-                )}
-              </div>
-            )}
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">CLASSIC</span>
+                      {template === 'none' && (
+                        <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[9px] font-extrabold uppercase">ACTIVE</span>
+                      )}
+                    </div>
+                  </button>
 
-            {activeTab === 'template' && (
-              <div className="space-y-3">
-                <div className="font-bangers text-sm sm:text-lg tracking-widest pb-1.5 border-b-2 border-ink">
-                  ✦ TEMPLATES
-                </div>
-                <div className="font-caveat text-sm sm:text-base text-ink3 text-center py-8">
-                  Custom strip &amp; card presets will live here ♡
+                  {/* Queen of Hearts Playing Card */}
+                  <button
+                    type="button"
+                    onClick={() => setTemplate('queen-hearts')}
+                    className={`text-left rounded-xl border-2 border-ink p-2.5 cursor-pointer transition-all flex flex-col gap-2 ${
+                      template === 'queen-hearts'
+                        ? 'bg-[#fdeef4] shadow-[4px_4px_0_#111111]'
+                        : 'bg-[#faf8f3] hover:bg-white shadow-[2px_2px_0_#111111]'
+                    }`}
+                  >
+                    <div className="w-full h-24 rounded-lg bg-white border border-ink/20 flex items-center justify-center p-2">
+                      <div className="w-11 h-full bg-white border border-black/15 shadow-sm p-1.5 relative flex items-center justify-center">
+                        <div className="w-full h-full border border-[#e11d48] rounded-[3px] p-0.5 flex flex-col gap-0.5 relative">
+                          <span className="absolute -top-1.5 -left-1 bg-white px-0.5 text-[7px] font-black leading-none text-[#e11d48]">Q♥</span>
+                          <div className="flex-1 bg-[#fdeef4] border border-[#e11d48]/70 rounded-[2px]" />
+                          <div className="flex-1 bg-[#fdeef4] border border-[#e11d48]/70 rounded-[2px]" />
+                          <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[6px] leading-none">❤️❤️❤️</span>
+                          <span className="absolute -bottom-1.5 -right-1 bg-white px-0.5 text-[7px] font-black leading-none text-[#e11d48] rotate-180">Q♥</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bangers text-xs sm:text-sm tracking-wider text-ink">QUEEN ♥</span>
+                      {template === 'queen-hearts' && (
+                        <span className="px-1.5 py-0.5 rounded bg-ink text-white text-[9px] font-extrabold uppercase">ACTIVE</span>
+                      )}
+                    </div>
+                  </button>
                 </div>
               </div>
             )}
@@ -706,16 +1102,18 @@ export default function StudioPage({ navigate, bw }) {
           aria-hidden={!showScrollTop}
           tabIndex={showScrollTop ? 0 : -1}
           style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
-          className={`fixed right-4 z-[9000] w-11 h-11 rounded-full bg-[#111111] text-white border-2 border-[#111111] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.28)] hover:bg-black/85 active:scale-95 transition-all duration-300 ease-out cursor-pointer ${
+          className={`fixed right-4 z-[9000] w-11 h-11 rounded-full bg-[#111111] text-white border-2 border-[#111111] p-[3px] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.28)] hover:bg-black/85 active:scale-95 transition-all duration-300 ease-out cursor-pointer ${
             showScrollTop
               ? 'opacity-100 translate-y-0 pointer-events-auto'
               : 'opacity-0 translate-y-6 pointer-events-none'
           }`}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 19V5" />
-            <path d="m5 12 7-7 7 7" />
-          </svg>
+          <span className="w-full h-full rounded-full border-[1.5px] border-white flex items-center justify-center">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 19V5" />
+              <path d="m5 12 7-7 7 7" />
+            </svg>
+          </span>
         </button>,
         document.body
       )}
