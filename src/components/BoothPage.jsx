@@ -72,16 +72,20 @@ function drawFilmGrain(ctx, w, h, alpha = 0.08) {
 }
 
 /* Bake authentic analog optical layers (90s curtain vignette, slow-shutter haze, Polaroid curve) */
-function applyAnalogOverlay(ctx, v, sx, sy, sw, sh, outW, outH, filterId) {
+function applyAnalogOverlay(ctx, v, sx, sy, sw, sh, outW, outH, filterId, isMirrored = false, dx = 0, dy = 0, dw = outW, dh = outH) {
   if (filterId === 'pf-haze') {
     // 90s Wong Kar-wai slow-shutter double-exposure smear + warm amber sunset glow
     ctx.save()
     ctx.globalCompositeOperation = 'screen'
     ctx.globalAlpha = 0.42
     if ('filter' in ctx) ctx.filter = 'blur(5px) sepia(0.55) saturate(2.1) brightness(1.08)'
-    ctx.drawImage(v, sx, sy, sw, sh, -outW * 0.022, outH * 0.006, outW * 1.03, outH * 1.01)
+    if (isMirrored) {
+      ctx.translate(outW, 0)
+      ctx.scale(-1, 1)
+    }
+    ctx.drawImage(v, sx, sy, sw, sh, dx - dw * 0.022, dy + dh * 0.006, dw * 1.03, dh * 1.01)
     ctx.globalAlpha = 0.24
-    ctx.drawImage(v, sx, sy, sw, sh, outW * 0.014, -outH * 0.005, outW * 1.01, outH * 1.01)
+    ctx.drawImage(v, sx, sy, sw, sh, dx + dw * 0.014, dy - dh * 0.005, dw * 1.01, dh * 1.01)
     ctx.restore()
 
     // Warm sunset streak light leak on left
@@ -175,7 +179,10 @@ export default function BoothPage({ navigate, bw }) {
     facingMode,
     canSwitchCamera,
     switchCamera,
+    wideAngle,
+    toggleWideAngle,
   } = useCamera()
+  const isMirrored = facingMode !== 'environment'
   const canvasRef = useRef(null)
   const ghostVideoRef = useRef(null)
   const [photos, setPhotos] = usePhotos()
@@ -244,7 +251,6 @@ export default function BoothPage({ navigate, bw }) {
     const vw = v.videoWidth || 1280
     const vh = v.videoHeight || 960
 
-    // Exactly 4:3 aspect ratio crop to perfectly match the photobooth slot without stretching
     const targetAspect = 4 / 3
     const videoAspect = vw / vh
 
@@ -253,14 +259,15 @@ export default function BoothPage({ navigate, bw }) {
     let sWidth = vw
     let sHeight = vh
 
-    if (videoAspect > targetAspect) {
-      // Wider than 4:3 (e.g. 16:9) -> crop sides symmetrically, keep full height
-      sWidth = vh * targetAspect
-      sx = (vw - sWidth) / 2
-    } else {
-      // Taller than 4:3 (e.g. 9:16 mobile portrait) -> crop top/bottom symmetrically
-      sHeight = vw / targetAspect
-      sy = (vh - sHeight) / 2
+    if (!wideAngle) {
+      // Standard 1x: centered 4:3 crop to fill photobooth slot without stretching
+      if (videoAspect > targetAspect) {
+        sWidth = vh * targetAspect
+        sx = (vw - sWidth) / 2
+      } else {
+        sHeight = vw / targetAspect
+        sy = (vh - sHeight) / 2
+      }
     }
 
     // Preserve full native crop resolution (up to 3200x2400 lossless PNG)
@@ -268,25 +275,49 @@ export default function BoothPage({ navigate, bw }) {
     const outW = Math.min(3200, Math.max(1440, rawW))
     const outH = Math.round(outW * 0.75)
 
+    // Destination rect inside 4:3 canvas (full bleed for 1x, contain-fit for 0.5x Wide so edges never get cropped)
+    let dx = 0
+    let dy = 0
+    let dw = outW
+    let dh = outH
+    if (wideAngle) {
+      if (videoAspect > targetAspect) {
+        dh = outW / videoAspect
+        dy = (outH - dh) / 2
+      } else if (videoAspect < targetAspect) {
+        dw = outH * videoAspect
+        dx = (outW - dw) / 2
+      }
+    }
+
     c.width  = outW
     c.height = outH
     const ctx = c.getContext('2d')
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
+    ctx.fillStyle = '#111111'
+    ctx.fillRect(0, 0, outW, outH)
     if ('filter' in ctx) {
       ctx.filter = canvasFilter
     }
 
-    // Draw the centered 4:3 crop from camera video
-    ctx.drawImage(v, sx, sy, sWidth, sHeight, 0, 0, outW, outH)
+    // Mirror front/selfie camera horizontally so user's left stays on the left
+    ctx.save()
+    if (isMirrored) {
+      ctx.translate(outW, 0)
+      ctx.scale(-1, 1)
+    }
+    ctx.drawImage(v, sx, sy, sWidth, sHeight, dx, dy, dw, dh)
+    ctx.restore()
+
     if (sharpness.amount > 0) {
       if ('filter' in ctx) ctx.filter = 'none'
       applyCanvasSharpen(ctx, outW, outH, sharpness.amount)
     }
     if ('filter' in ctx) ctx.filter = 'none'
-    applyAnalogOverlay(ctx, v, sx, sy, sWidth, sHeight, outW, outH, filter?.id)
+    applyAnalogOverlay(ctx, v, sx, sy, sWidth, sHeight, outW, outH, filter?.id, isMirrored, dx, dy, dw, dh)
     return c.toDataURL('image/png')
-  }, [videoRef, canvasFilter, sharpness.amount, filter?.id])
+  }, [videoRef, canvasFilter, sharpness.amount, filter?.id, isMirrored, wideAngle])
 
   const triggerFlash = () => {
     setFlash(true)
@@ -472,9 +503,10 @@ export default function BoothPage({ navigate, bw }) {
                   style={{
                     width: '100%',
                     height: '100%',
-                    objectFit: 'cover',
+                    objectFit: wideAngle ? 'contain' : 'cover',
                     display: 'block',
                     filter: videoFilter,
+                    transform: isMirrored ? 'scaleX(-1)' : undefined,
                   }}
                 />
               )}
@@ -492,8 +524,10 @@ export default function BoothPage({ navigate, bw }) {
                     style={{
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover',
-                      transform: 'translate(-14px, 3px) scale(1.03)',
+                      objectFit: wideAngle ? 'contain' : 'cover',
+                      transform: isMirrored
+                        ? 'scaleX(-1) translate(-14px, 3px) scale(1.03)'
+                        : 'translate(-14px, 3px) scale(1.03)',
                       opacity: 0.44,
                       mixBlendMode: 'screen',
                       filter: 'blur(3.5px) sepia(0.55) saturate(2.1) brightness(1.08)',
@@ -554,6 +588,32 @@ export default function BoothPage({ navigate, bw }) {
                 <div className="absolute top-3 right-3 z-20 font-caveat font-bold text-xs bg-white/95 text-ink border border-ink px-2.5 py-0.5 rounded-full pointer-events-none select-none shadow-sm">
                   {photos.length}/4 taken
                 </div>
+              )}
+
+              {/* Wide-Angle (0.5x / 1x) Lens Toggle (works across all devices) */}
+              {ready && !error && !shooting && (
+                <button
+                  type="button"
+                  onClick={toggleWideAngle}
+                  disabled={switching}
+                  aria-pressed={wideAngle}
+                  aria-label={wideAngle ? 'Switch to standard 1x lens' : 'Switch to 0.5x wide-angle lens'}
+                  title={wideAngle ? 'Switch to Standard 1× Lens' : 'Switch to 0.5× Wide-Angle'}
+                  className={`absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 border px-3 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider cursor-pointer backdrop-blur-sm transition-all active:scale-95 disabled:opacity-50 ${
+                    wideAngle
+                      ? 'bg-[#fdeef4] text-[#111111] border-[#111111] shadow-[2px_2px_0_#111111]'
+                      : 'bg-black/75 hover:bg-black text-white border-white/50'
+                  }`}
+                  style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
+                >
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6" />
+                    <path d="M9 21H3v-6" />
+                    <path d="m21 3-7 7" />
+                    <path d="m3 21 7-7" />
+                  </svg>
+                  <span>{wideAngle ? '0.5× Wide' : '1× Lens'}</span>
+                </button>
               )}
 
               {/* Flip Front / Back Camera Button (shown automatically on multi-camera devices) */}

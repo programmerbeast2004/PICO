@@ -12,6 +12,7 @@ export function useCamera() {
   const [cameras, setCameras] = useState([])
   const [activeDeviceId, setActiveDeviceId] = useState(null)
   const [supportsMultiFacing, setSupportsMultiFacing] = useState(false)
+  const [wideAngle, setWideAngle] = useState(false)
 
   const stopStream = useCallback(() => {
     if (streamRef.current) {
@@ -44,7 +45,7 @@ export function useCamera() {
     return null
   }, [])
 
-  const attachStream = useCallback(async (stream, fallbackFacing) => {
+  const attachStream = useCallback(async (stream, fallbackFacing, applyWide = false) => {
     if (!mountedRef.current) {
       stream.getTracks().forEach((t) => t.stop())
       return
@@ -60,6 +61,15 @@ export function useCamera() {
     const track = stream.getVideoTracks()[0]
     const settings = track?.getSettings?.() || {}
     const caps = track?.getCapabilities?.() || {}
+
+    if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number' && caps.zoom.min < caps.zoom.max) {
+      const targetZoom = applyWide
+        ? caps.zoom.min
+        : Math.max(caps.zoom.min, Math.min(caps.zoom.max, 1))
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: targetZoom }] })
+      } catch (_) {}
+    }
 
     if (Array.isArray(caps.facingMode) && caps.facingMode.length > 1) {
       setSupportsMultiFacing(true)
@@ -165,7 +175,7 @@ export function useCamera() {
     }
 
     if (nextStream) {
-      await attachStream(nextStream, nextFacing)
+      await attachStream(nextStream, nextFacing, wideAngle)
       setSwitching(false)
       return { switched: true, facingMode: nextFacing }
     }
@@ -185,13 +195,76 @@ export function useCamera() {
 
     const restored = await acquireStream(restoreConstraints)
     if (restored) {
-      await attachStream(restored, prevFacing)
+      await attachStream(restored, prevFacing, wideAngle)
     } else {
       setError(true)
     }
     setSwitching(false)
     return { switched: false }
-  }, [switching, facingMode, activeDeviceId, cameras, stopStream, acquireStream, attachStream])
+  }, [switching, facingMode, activeDeviceId, cameras, wideAngle, stopStream, acquireStream, attachStream])
+
+  const toggleWideAngle = useCallback(async () => {
+    if (switching || !navigator.mediaDevices?.getUserMedia) return
+    const nextWide = !wideAngle
+    setWideAngle(nextWide)
+
+    const currentTrack = streamRef.current?.getVideoTracks?.()[0]
+    const caps = currentTrack?.getCapabilities?.() || {}
+    const hasOpticalZoom =
+      caps.zoom &&
+      typeof caps.zoom.min === 'number' &&
+      typeof caps.zoom.max === 'number' &&
+      caps.zoom.min < 1
+
+    if (hasOpticalZoom) {
+      const targetZoom = nextWide
+        ? caps.zoom.min
+        : Math.max(caps.zoom.min, Math.min(caps.zoom.max, 1))
+      try {
+        await currentTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] })
+        return
+      } catch (_) {}
+    }
+
+    // Otherwise re-acquire with wide 16:9 sensor FOV (or ultrawide rear lens if present) vs standard 4:3
+    setSwitching(true)
+    const prevFacing = facingMode
+    const prevDeviceId = activeDeviceId
+    const ultraCam = nextWide && prevFacing === 'environment'
+      ? cameras.find((c) => /ultra|0\.5|wide/i.test(c.label || '') && c.deviceId)
+      : null
+
+    stopStream()
+
+    const targetAspect = nextWide ? 16 / 9 : 4 / 3
+    const constraintsList = []
+    if (ultraCam?.deviceId) {
+      constraintsList.push(
+        { video: { deviceId: { exact: ultraCam.deviceId }, width: { ideal: 2560, min: 1280 }, height: { ideal: 1440, min: 720 }, aspectRatio: { ideal: targetAspect } }, audio: false },
+        { video: { deviceId: { exact: ultraCam.deviceId } }, audio: false }
+      )
+    }
+    if (prevDeviceId && !ultraCam) {
+      constraintsList.push(
+        { video: { deviceId: { exact: prevDeviceId }, width: { ideal: 2560, min: 1280 }, height: { ideal: nextWide ? 1440 : 1920, min: 720 }, aspectRatio: { ideal: targetAspect } }, audio: false },
+        { video: { deviceId: { exact: prevDeviceId }, width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 } }, audio: false },
+        { video: { deviceId: { exact: prevDeviceId } }, audio: false }
+      )
+    }
+    constraintsList.push(
+      { video: { facingMode: prevFacing, width: { ideal: 1920, min: 1280 }, height: { ideal: nextWide ? 1080 : 1440, min: 720 }, aspectRatio: { ideal: targetAspect } }, audio: false },
+      { video: { facingMode: prevFacing }, audio: false },
+      { video: true, audio: false }
+    )
+
+    const nextStream = await acquireStream(constraintsList)
+    if (nextStream) {
+      await attachStream(nextStream, prevFacing, nextWide)
+    } else {
+      setError(true)
+    }
+    setSwitching(false)
+  }, [switching, wideAngle, facingMode, activeDeviceId, cameras, stopStream, acquireStream, attachStream])
 
   const canSwitchCamera = cameras.length > 1 || supportsMultiFacing
 
@@ -204,5 +277,7 @@ export function useCamera() {
     cameras,
     canSwitchCamera,
     switchCamera,
+    wideAngle,
+    toggleWideAngle,
   }
 }
