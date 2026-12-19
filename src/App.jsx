@@ -15,10 +15,15 @@ function Background({ page, bw }) {
         style={{ filter: bw ? 'grayscale(1) contrast(1.15)' : 'none' }}
         aria-hidden="true"
       >
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-[1.01]"
-          style={{ backgroundImage: 'url(/hero-banner.jpg)' }}
-        />
+        <picture className="absolute inset-0 block w-full h-full">
+          <source media="(max-width: 639px)" srcSet="/hero-banner-mobile.jpg" />
+          <source media="(max-width: 1023px)" srcSet="/hero-banner-tablet.jpg" />
+          <img
+            src="/hero-banner.jpg"
+            alt=""
+            className="w-full h-full object-cover object-bottom sm:object-[50%_78%] lg:object-center scale-[1.01]"
+          />
+        </picture>
         <div
           className="absolute inset-0"
           style={{

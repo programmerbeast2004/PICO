@@ -87,19 +87,6 @@ export default function EntryPage({ navigate, bw, showSteps, onCloseSteps }) {
         </p>
       </header>
 
-      {/* Clean Minimal Frosted Rose Footer Pill */}
-      <footer className="relative z-20 mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#fde8ef]/86 backdrop-blur-md border border-[#9d174d]/25 text-xs font-semibold text-[#4a152b] shadow-[0_6px_20px_rgba(74,21,43,0.16)]">
-        <span>Free &amp; Private in Browser</span>
-        <span>·</span>
-        <button
-          type="button"
-          onClick={() => navigate('developer')}
-          className="underline font-bold hover:text-[#be185d] cursor-pointer bg-transparent border-none p-0 text-xs text-[#4a152b]"
-        >
-          About PICO
-        </button>
-      </footer>
-
       {/* ════════════════════════════════════════════════════════════════
           REVAMPED HOW IT WORKS — CLEAN BENTO CARD FLOW (ZERO EMOJIS)
          ════════════════════════════════════════════════════════════════ */}
@@ -133,10 +120,13 @@ export default function EntryPage({ navigate, bw, showSteps, onCloseSteps }) {
               <button
                 type="button"
                 onClick={onCloseSteps}
-                className="pico-btn pico-btn-sm pico-btn-icon w-8 h-8 !min-h-0 !p-0 shrink-0"
+                className="w-9 h-9 rounded-full bg-[#111111] text-white border-2 border-[#111111] ring-1 ring-inset ring-white/85 hover:bg-[#fde8ef] hover:text-[#111111] hover:ring-[#111111] transition-all flex items-center justify-center shadow-[2px_2px_0_#111111] cursor-pointer shrink-0"
                 aria-label="Close How It Works"
               >
-                ✕
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
               </button>
             </div>
 
