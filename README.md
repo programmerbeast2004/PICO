@@ -1,165 +1,149 @@
-# 🐰 Comic Café Photobooth Studio
+<div align="center">
 
-A beautiful **2D black-and-white comic-styled photobooth app** built with **React + Tailwind CSS**.  
-Snap photos, build a cute strip, add stickers, and download it — all in the browser. No backend needed.
+<img src="./public/og-image.png" alt="PICO Photobooth Studio" width="760" style="border-radius: 14px;" />
 
----
+# PICO — Photobooth Studio
 
-## ✨ Features
+**Every shot captures a story.**  
+A tactile, editorial, **100% browser-based photobooth & strip studio** — inspired by Asian self-photo booth culture, built with zero backend and zero data collection.
 
-| Feature | Details |
-|---|---|
-| 📷 Live Camera Booth | Webcam capture with countdown timer (0/3/5/10s) |
-| 🎨 9 Filters | Clear, B&W, Manga, Vintage, Dreamy, Sketch, Rosé, Fade, Comic |
-| ☀️ Adjustments | Brightness + Contrast sliders per session |
-| 🎞 Snap All 4 | Auto-sequence 4 shots with progress dots |
-| ⬆️ Upload Photos | Drag & drop or file picker — go straight to Studio |
-| 🎞 Strip Studio | 2/3/4-photo layouts, custom header/footer text, dates |
-| 🖼 8 Frame Styles | Classic, Double, Dashed, Dotted, Rounded, Scallop, Polaroid, Shadow |
-| 🎨 10 Backgrounds | White, Cream, Black, Blush, Sky, Mint, Lemon, Stripe, Dots, Hatch |
-| ✨ 40 Stickers | Tap to add, drag to place, resize & rotate each one |
-| ◑ B&W Mode Toggle | Global black-and-white mode (or press `B`) |
-| ⬇️ Download | High-quality 4× JPEG export via html2canvas |
+[![Live Site](https://img.shields.io/badge/Live_App-pico.its--apoorv.me-111111?style=for-the-badge)](https://pico.its-apoorv.me/)
+[![React](https://img.shields.io/badge/React-18-111111?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-5-111111?style=for-the-badge&logo=vite&logoColor=FFD62E)](https://vitejs.dev/)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25_Local-be185d?style=for-the-badge)](#privacy-first-by-design)
+[![Sponsor](https://img.shields.io/badge/Buy_Me_a_Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=111111)](https://buymeacoffee.com/its.apoorv)
+
+[Open Live Studio](https://pico.its-apoorv.me/) · [Contribute on GitHub](https://github.com/programmerbeast2004/PICO) · [Sponsor PICO](https://buymeacoffee.com/its.apoorv)
+
+</div>
 
 ---
 
-## 🚀 Run Locally
+## Why PICO?
 
-### Requirements
-- **Node.js 18+** — download from [nodejs.org](https://nodejs.org)
+Most online photobooths feel cluttered, compress your photos, or upload your moments to unknown servers. **PICO** runs **entirely in your browser** — combining instant camera capture, curated editorial templates, and crisp vector-grade HD exports ready for sharing or physical cutting.
 
-### Steps
+```mermaid
+flowchart LR
+    A["1. Enter Booth<br/>Camera or Upload (up to 4)"] --> B["2. Grade & Snap<br/>Filters · Sharpness · Saturation"]
+    B --> C["3. Strip Studio<br/>Layouts · Templates · Emojis"]
+    C --> D["4. Export HD / Print<br/>Lossless PNG · Cut-Ready PDF"]
+```
+
+---
+
+## Features at a Glance
+
+### Camera Booth & Upload
+- **Live Camera Capture**: Countdown timer (`0s`, `3s`, `5s`, `10s`), front/back camera switching on mobile & multi-cam desktops, and **Snap All** auto-sequencing.
+- **Device Upload**: Drag-and-drop or upload up to **4 photos** directly into the studio.
+- **Live Grading**: Curated film/aesthetic filters (including Polaroid & 90s looks, B&W, Natural) plus real-time **Sharpness** and **Saturation** controls.
+
+### Strip Studio & Templates
+- **8 Editorial & Bento Layouts**: Classic vertical `Strip`, `2×2 Card`, `Wide 1`, `Wide 2`, `Bento 4`, `L-Shape 3`, `Top-L 3`, and `Half 2` — synced across every template.
+- **8 Curated Templates**:
+  | Template | Style Highlights |
+  |---|---|
+  | **Classic** | Crisp comic-cafe strip with customizable header, footer, and date |
+  | **Queen ♥** | Playing-card crimson frame with pixel hearts & corner `Q♥` indices |
+  | **Receipt** | Thermal-paper receipt with session summary & scannable QR keepsake |
+  | **Pico Cam** | Vintage cream instant camera ejecting a charcoal film strip |
+  | **Magazine** | Editorial cover masthead (`Playfair Display`) with issue callouts & barcode |
+  | **Theater Ticket** | Cinema stub with sideways/portrait single-shot modes & perforation line |
+  | **Music Player** | Now-playing card with editable track title & player controls |
+  | **Polaroid** | Aged paper stock, recessed wells & **Dusty Film Presets** (*Dusty '78*, *Noir Film*, *Sun Faded*, *Retro 600*) |
+- **8 Frame Styles & Custom Styling**: `Classic`, `Double`, `Dashed`, `Dotted`, `Rounded`, `Scallop`, `Polaroid`, `Shadow` + background patterns (`Stripe`, `Dots`, `Hatch`, solids), gap, padding, corner radius, and custom colour pickers.
+- **Emojis & Kaomoji Tray**: Categorized official emojis + 100+ cute text kaomojis — tap to add, drag to position, resize, and rotate.
+- **Lossless HD & Print Sheet Export**: Native HTML5 `<canvas>` rendering (up to `8×` scale) for crisp PNG downloads, native share sheets, and **Print Sheet Studio** with dashed cut guides.
+
+---
+
+## Privacy-First by Design
+
+- **Zero backend, zero accounts, zero tracking.**
+- Camera streams and uploaded photos never leave your device — everything stays in local browser memory until you export or close the tab.
+
+---
+
+## Quick Start (Local Development)
+
+**Requirements:** Node.js `18+`
 
 ```bash
-# 1. Unzip the project
-unzip comic-cafe-photobooth.zip
-cd comic-cafe
-
-# 2. Install dependencies (one time only)
+git clone https://github.com/programmerbeast2004/PICO.git
+cd PICO
 npm install
-
-# 3. Start the dev server
 npm run dev
 ```
 
-Then open **http://localhost:3000** in your browser.
-
-> 📸 **Camera note:** Your browser will ask for camera permission. Click **Allow**.  
-> Camera only works on `localhost` or HTTPS — not on plain `http://` remote URLs.
-
----
-
-## 🏗 Build for Production
+Open **[http://localhost:3000](http://localhost:3000)** in your browser.  
+*(Browser camera access requires `localhost` or `HTTPS`.)*
 
 ```bash
+# Build for production (outputs to dist/)
 npm run build
-# Output goes to the `dist/` folder
-```
 
-To preview the production build locally:
-```bash
+# Preview production build
 npm run preview
-# Opens at http://localhost:4173
 ```
 
 ---
 
-## 🌐 Host It Free (3 options)
+## Project Architecture (For Contributors)
 
-### Option 1 — Netlify (easiest, drag & drop)
+PICO is modular by design — adding a new template or layout automatically syncs with both live preview and HD `<canvas>` export:
 
-1. Run `npm run build`
-2. Go to [netlify.com](https://netlify.com) → **Add new site → Deploy manually**
-3. Drag the **`dist/`** folder onto the deploy area
-4. Done! You get a live URL instantly ✦
-
-For auto-deploy from GitHub: connect repo, set build command to `npm run build`, publish dir to `dist`.
-
----
-
-### Option 2 — Vercel (one command)
-
-```bash
-# Install Vercel CLI once
-npm install -g vercel
-
-# Deploy from the project folder
-vercel
-
-# Follow the prompts — it auto-detects Vite
-# Your live URL appears at the end ✦
+```text
+src/
+├── components/
+│   ├── EntryPage.jsx        # Responsive landing hero + How It Works modal
+│   ├── BoothPage.jsx        # Live camera, filters, grading & device upload
+│   ├── StudioPage.jsx       # Tabbed workbench (Layout, Text, Style, Emojis, Templates)
+│   ├── Strip.jsx            # Live preview dispatcher
+│   ├── Header.jsx           # Navigation + GitHub / Sponsor links
+│   └── DeveloperPage.jsx    # About PICO & creator card
+├── templates/
+│   ├── index.jsx            # Central STRIP_TEMPLATES registry
+│   ├── queenHearts.jsx      # Playing card template
+│   ├── receipt.jsx          # Thermal receipt + QR template
+│   ├── polaroidCam.jsx      # Instant camera template
+│   ├── magazine.jsx         # Editorial cover template
+│   ├── theaterTicket.jsx    # Cinema stub template
+│   ├── musicPlayer.jsx      # Music player card template
+│   └── vintagePolaroid.jsx  # Dusty aged Polaroid + film presets
+└── utils/
+    ├── layoutPresets.js     # Shared grid/bento slot math (DOM + Canvas)
+    ├── exportStrip.js       # High-DPI native Canvas renderer & frame helpers
+    └── printSheet.js        # Print-ready sheet layout & cut-line math
 ```
 
 ---
 
-### Option 3 — GitHub Pages
+## Contributing
 
-```bash
-# Install gh-pages
-npm install --save-dev gh-pages
+Contributions of all sizes are welcome — from new templates, film presets, and layout ideas to accessibility and mobile polish!
 
-# Add to package.json scripts:
-# "deploy": "gh-pages -d dist"
+1. **Fork** the repository and create a feature branch (`git checkout -b feat/my-template`).
+2. **Follow the modular pattern**:
+   - Use helpers from `src/utils/layoutPresets.js` and `src/utils/exportStrip.js` so new templates stay in sync across all 8 layouts, 8 frame styles, and HD exports.
+   - Keep everything 100% client-side with zero backend dependencies.
+3. **Verify** with `npm run build` before opening a Pull Request.
 
-npm run build
-npm run deploy
-```
-
-Then enable GitHub Pages in your repo Settings → Pages → branch: `gh-pages`.
+Have an idea or spotted a bug? [Open an issue](https://github.com/programmerbeast2004/PICO/issues) on GitHub!
 
 ---
 
-## 📁 Project Structure
+## Support & Sponsors
 
-```
-comic-cafe/
-├── src/
-│   ├── components/
-│   │   ├── App.jsx          ← Root: routing, B&W toggle, page transitions
-│   │   ├── Header.jsx       ← Sticky nav + B&W toggle + photo counter
-│   │   ├── EntryPage.jsx    ← Landing / home page
-│   │   ├── BoothPage.jsx    ← Camera booth + controls
-│   │   ├── StudioPage.jsx   ← Strip editor + download
-│   │   ├── Strip.jsx        ← The actual photo strip component
-│   │   ├── Bunny.jsx        ← Mascot SVG
-│   │   └── UI.jsx           ← Shared atoms (PillBtn, SliderRow, etc.)
-│   ├── hooks/
-│   │   ├── usePhotos.js     ← Global photo store (pub-sub)
-│   │   └── useCamera.js     ← Webcam init hook
-│   ├── utils/
-│   │   └── constants.js     ← Filters, stickers, frames, colors
-│   ├── App.jsx              ← (imported from components)
-│   ├── main.jsx             ← React entry point
-│   └── index.css            ← Tailwind + global CSS
-├── index.html
-├── vite.config.js
-├── tailwind.config.js
-├── postcss.config.js
-├── netlify.toml             ← Netlify deploy config
-├── vercel.json              ← Vercel deploy config
-└── package.json
-```
+PICO is **free, open-source, and ad-free** for everyone. If PICO made your memories a little sweeter or inspired your own creative project, consider supporting its development:
+
+- **Star & Share** the repo on [GitHub](https://github.com/programmerbeast2004/PICO) so more creators find it.
+- **Buy Me a Coffee** to help fund hosting, domain costs, and new template drops:  
+  [![Buy Me A Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-its.apoorv-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=111111)](https://buymeacoffee.com/its.apoorv)
+- **Sponsor / Collaborate**: Reach out via [LinkedIn](https://www.linkedin.com/in/apoorv-mehrotra/) or [GitHub](https://github.com/programmerbeast2004) for custom brand editions or event collaborations.
 
 ---
 
-## ⌨️ Keyboard Shortcuts
-
-| Key | Action |
-|---|---|
-| `B` | Toggle global B&W mode |
-
----
-
-## 🎨 Customization Tips
-
-- **Change the brand name:** Edit `topText` default in `StudioPage.jsx` and the logo text in `Header.jsx`
-- **Add more stickers:** Add emojis to the `STICKERS` array in `utils/constants.js`
-- **Add more filters:** Add entries to `FILTERS` in `constants.js` and matching CSS in `index.css`
-- **Change fonts:** Update Google Fonts link in `index.html` and `tailwind.config.js` fontFamily
-
----
-
-## 💝 Made with love
-
-**Comic Café Photobooth Studio** — your cutest photobooth companion ✦  
-Built with React 18 · Vite 5 · Tailwind CSS 3 · html2canvas
+<div align="center">
+  Built with care by <a href="https://github.com/programmerbeast2004">Apoorv Mehrotra</a> · <a href="https://pico.its-apoorv.me/">pico.its-apoorv.me</a>
+</div>

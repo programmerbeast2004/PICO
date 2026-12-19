@@ -3,9 +3,9 @@ const SITE_URL = 'https://pico.its-apoorv.me'
 const ROUTE_SEO = {
   entry: {
     path: '/',
-    title: 'PICO ✦ — Free Online Comic Café Photobooth & 4-Cut Strip Studio',
+    title: 'PICO ✦ — Free In-Browser Photobooth & Strip Studio',
     description:
-      'Snap 4-cut photobooth strips free in your browser. Features instant or timed countdown, front & back camera switching, comic filters, stickers, HD PNG export, and printable multi-strip cut sheets.',
+      'Every shot captures a story. Snap 4-cut strips, Polaroids, receipts, and editorial layouts free in your browser — with film filters, emojis, HD PNG export, and printable cut sheets.',
   },
   booth: {
     path: '/booth',
